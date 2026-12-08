@@ -193,18 +193,18 @@ function HomeContent() {
               <div className="flex flex-col sm:flex-row gap-4">
                 <button
                   onClick={() => {
-                    window.dispatchEvent(new CustomEvent('openAuth', { detail: { signup: true } }))
+                    window.dispatchEvent(new CustomEvent('openAuth'))
                   }}
                   className="px-8 py-4 bg-[#1f1f1f] text-white rounded-lg hover:bg-[#2d2d2d] transition-all font-semibold shadow-sm hover:shadow-md flex items-center justify-center gap-2 text-base"
                 >
-                  Get Started
+                  Sign In
                   <ArrowRight className="w-5 h-5" />
                 </button>
                 <a
-                  href="mailto:careyoka@gmail.com"
+                  href="mailto:careyokal@gmail.com?subject=MathMentor%20account%20request"
                   className="px-8 py-4 bg-transparent text-[#1f1f1f] hover:bg-[#f5f5f5] transition-all font-semibold text-center text-base flex items-center justify-center rounded-lg"
                 >
-                  Contact Us
+                  Request Access
                 </a>
               </div>
             </div>
