@@ -8,10 +8,9 @@ import { useAuth } from '../lib/auth/useAuth'
 import { UserRole } from '../lib/auth/types'
 
 export default function Auth() {
-  const { user, profile, signIn, signUp, signOut, loading } = useAuth()
+  const { user, profile, signIn, signOut, loading } = useAuth()
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
-  const [isLogin, setIsLogin] = useState(true)
 
   // Prevent body scroll when modal is open
   useEffect(() => {
@@ -27,14 +26,10 @@ export default function Auth() {
 
   // Listen for custom event to open auth modal
   useEffect(() => {
-    const handleOpenAuth = (e: CustomEvent) => {
+    // Self sign-up is disabled: the modal always opens in sign-in mode
+    const handleOpenAuth = () => {
       setIsOpen(true)
       setJustLoggedIn(false) // Reset flag when opening modal
-      if (e.detail?.signup) {
-        setIsLogin(false)
-      } else {
-        setIsLogin(true)
-      }
     }
 
     window.addEventListener('openAuth' as any, handleOpenAuth as EventListener)
@@ -44,8 +39,6 @@ export default function Auth() {
   }, [])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [name, setName] = useState('')
-  const [role, setRole] = useState<UserRole>(UserRole.STUDENT)
   const [authLoading, setAuthLoading] = useState(false)
   const [logoutLoading, setLogoutLoading] = useState(false)
   const [error, setError] = useState('')
@@ -61,45 +54,16 @@ export default function Auth() {
     setAuthLoading(true)
 
     try {
-      if (isLogin) {
-        const { error: signInError } = await signIn(email, password)
-        if (signInError) {
-          setError(signInError.message || 'Failed to sign in')
-          setAuthLoading(false)
-          return
-        }
-        // Success - mark that we just logged in
-        setJustLoggedIn(true)
-        setIsOpen(false)
-        setEmail('')
-        setPassword('')
-      } else {
-        // Validate signup fields
-        if (!name.trim()) {
-          setError('Name is required')
-          return
-        }
-        if (password.length < 6) {
-          setError('Password must be at least 6 characters')
-          return
-        }
-        
-        const { error: signUpError } = await signUp(email, password, role, name)
-        if (signUpError) {
-          setError(signUpError.message || 'Failed to sign up')
-          return
-        }
-        
-        // Show success message
-        setError('')
-        alert('Account created! Please check your email to verify your account before signing in.')
+      const { error: signInError } = await signIn(email, password)
+      if (signInError) {
+        setError(signInError.message || 'Failed to sign in')
+        return
       }
-      
+      // Success - mark that we just logged in
+      setJustLoggedIn(true)
       setIsOpen(false)
       setEmail('')
       setPassword('')
-      setName('')
-      setRole(UserRole.STUDENT)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
     } finally {
@@ -118,8 +82,6 @@ export default function Auth() {
       setIsOpen(false)
       setEmail('')
       setPassword('')
-      setName('')
-      setRole(UserRole.STUDENT)
       // Sign out
       await signOut()
       // Small delay to ensure state is cleared
@@ -274,18 +236,9 @@ export default function Auth() {
       <div className="flex items-center gap-3">
         <button
           onClick={() => setIsOpen(true)}
-          className="text-sm font-medium text-slate-700 hover:text-slate-900 transition-colors"
-        >
-          Login
-        </button>
-        <button
-          onClick={() => {
-            setIsOpen(true)
-            setIsLogin(false)
-          }}
           className="px-4 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-all text-sm font-medium shadow-sm hover:shadow-md"
         >
-          Get Started
+          Sign In
         </button>
       </div>
       {isOpen && typeof window !== 'undefined' && createPortal(
@@ -304,7 +257,7 @@ export default function Auth() {
             >
             <div className="flex justify-between items-center mb-5 sm:mb-6">
               <h2 className="text-xl sm:text-2xl font-bold text-slate-900">
-                {isLogin ? 'Welcome Back' : 'Create Your Account'}
+                Welcome Back
               </h2>
               <button
                 onClick={() => {
@@ -313,7 +266,6 @@ export default function Auth() {
                   setError('')
                   setEmail('')
                   setPassword('')
-                  setName('')
                 }}
                 className="text-slate-400 hover:text-slate-600 transition-colors text-xl sm:text-2xl leading-none w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full hover:bg-slate-100"
                 aria-label="Close"
@@ -327,54 +279,6 @@ export default function Auth() {
                 <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
                   {error}
                 </div>
-              )}
-
-              {!isLogin && (
-                <>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Full Name
-                    </label>
-                    <input
-                      type="text"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      required={!isLogin}
-                      className="w-full px-4 py-2.5 sm:py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 transition-all"
-                      placeholder="John Doe"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Account Type
-                    </label>
-                    <div className="grid grid-cols-2 gap-3">
-                      <button
-                        type="button"
-                        onClick={() => setRole(UserRole.STUDENT)}
-                        className={`px-4 py-2.5 sm:py-3 rounded-lg border-2 transition-all text-sm sm:text-base font-medium ${
-                          role === UserRole.STUDENT
-                            ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
-                            : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-400'
-                        }`}
-                      >
-                        Student
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setRole(UserRole.TEACHER)}
-                        className={`px-4 py-2.5 sm:py-3 rounded-lg border-2 transition-all text-sm sm:text-base font-medium ${
-                          role === UserRole.TEACHER
-                            ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
-                            : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-400'
-                        }`}
-                      >
-                        Teacher
-                      </button>
-                    </div>
-                  </div>
-                </>
               )}
 
               <div>
@@ -400,33 +304,21 @@ export default function Auth() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  minLength={isLogin ? undefined : 6}
                   className="w-full px-4 py-2.5 sm:py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 transition-all"
                   placeholder="••••••••"
                 />
-                {!isLogin && (
-                  <p className="mt-1.5 text-xs text-slate-500">
-                    Password must be at least 6 characters
-                  </p>
-                )}
               </div>
 
-              <div className="flex items-center justify-between pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsLogin(!isLogin)
-                    setError('')
-                    setEmail('')
-                    setPassword('')
-                    setName('')
-                    setRole(UserRole.STUDENT)
-                  }}
-                  className="text-xs sm:text-sm text-slate-600 hover:text-slate-900 font-medium transition-colors"
+              <p className="text-xs sm:text-sm text-slate-600 pt-1">
+                Don&apos;t have an account? New accounts are created by the MathMentor team.{' '}
+                <a
+                  href="mailto:careyokal@gmail.com?subject=MathMentor%20account%20request"
+                  className="font-medium text-slate-900 underline hover:text-slate-700"
                 >
-                  {isLogin ? "Don't have an account? Sign up" : 'Already have an account? Login'}
-                </button>
-              </div>
+                  Contact us
+                </a>{' '}
+                to request access.
+              </p>
 
               <button
                 type="submit"
@@ -439,7 +331,7 @@ export default function Auth() {
                     <span>Loading...</span>
                   </span>
                 ) : (
-                  isLogin ? 'Sign In' : 'Create Account'
+                  'Sign In'
                 )}
               </button>
             </form>
