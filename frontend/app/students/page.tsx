@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import Navbar from '@/components/Navbar'
+import TeacherLessonPreview from '@/components/landing/TeacherLessonPreview'
 import Auth from '@/components/Auth'
 import { useAuth } from '@/lib/auth/useAuth'
 import { useRouter } from 'next/navigation'
@@ -313,18 +314,9 @@ export default function StudentsPage() {
                 <div className="relative w-full" style={{ maxWidth: '510px' }}>
                   {/* Softer laptop mockup */}
                   <div className="relative">
-                    <div className="relative rounded-xl overflow-hidden shadow-lg bg-gray-900 p-1" style={{ aspectRatio: '510/350' }}>
-                      <div className="bg-white rounded-lg overflow-y-auto h-full">
-                        <Image
-                          src="/student_ai_chat_interface.png"
-                          alt="AI chat interface"
-                          width={600}
-                          height={400}
-                          className="w-full"
-                          quality={85}
-                          loading="lazy"
-                          sizes="(max-width: 640px) 100vw, 510px"
-                        />
+                    <div className="relative rounded-xl overflow-hidden shadow-lg bg-gray-900 p-1">
+                      <div className="bg-white rounded-lg overflow-hidden">
+                        <TeacherLessonPreview />
                       </div>
                     </div>
                     <div className="relative h-3 bg-gray-800 rounded-b-xl shadow-lg">
@@ -336,7 +328,7 @@ export default function StudentsPage() {
               <div className="space-y-6 relative z-10 order-1 lg:order-2">
                 <h3 className="text-3xl sm:text-4xl font-semibold text-[#1f1f1f] leading-tight">Start Learning</h3>
                 <p className="text-lg text-[#737373] leading-relaxed">
-                  Engage in natural conversation with your AI tutor. Ask questions and get instant, personalized help.
+                  Work through the lesson your teacher planned, one step at a time. Ask questions and get instant, personalized help.
                 </p>
               </div>
             </div>

@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Brain, CheckCircle2, FileText, Home } from 'lucide-react'
 
 /**
- * Landing page hero preview: a short student chat that shows the lesson
- * comes from the teacher's own plan and notes.
+ * Lesson preview for the landing and For Students pages: a short student
+ * chat that shows the lesson comes from the teacher's own plan and notes.
  *
  * The greeting and game plan are visible straight away. The rest of the
  * conversation then plays once, and the visitor can answer the last question.
@@ -15,7 +15,7 @@ import { Brain, CheckCircle2, FileText, Home } from 'lucide-react'
 const GAME_PLAN = [
   <>Find the midpoint of each class</>,
   <>
-    Multiply each midpoint by its frequency to get <Maths>fx</Maths>
+    Multiply each midpoint by its frequency (<Maths>fx</Maths>)
   </>,
   <>
     Divide <Maths>Σfx</Maths> by <Maths>Σf</Maths> to get the mean
@@ -134,7 +134,7 @@ export default function TeacherLessonPreview() {
                         key={index}
                         aria-current={active ? 'step' : undefined}
                         className={`flex items-start gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-5 transition-colors duration-500 ${
-                          active ? 'bg-blue-50 font-medium text-slate-900' : 'text-slate-700'
+                          active ? 'bg-blue-50 text-slate-900' : 'text-slate-700'
                         }`}
                       >
                         {done ? (
