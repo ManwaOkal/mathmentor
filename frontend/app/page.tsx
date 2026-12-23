@@ -6,6 +6,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import Auth from '@/components/Auth'
 import Navbar from '@/components/Navbar'
+import TeacherLessonPreview from '@/components/landing/TeacherLessonPreview'
 import { 
   CheckCircle,
   ArrowRight,
@@ -209,24 +210,14 @@ function HomeContent() {
               </div>
             </div>
 
-            {/* Right: Chat Interface Image - Floating, less framed */}
+            {/* Right: lesson chat showing the teacher's plan */}
             <div className="relative w-full flex items-center justify-center lg:pl-12">
               <div className="relative w-full max-w-2xl -mt-8">
                 {/* Softer laptop mockup */}
                 <div className="relative">
                   <div className="relative rounded-xl overflow-hidden shadow-lg bg-gray-900 p-1">
                     <div className="bg-white rounded-lg overflow-hidden">
-                <Image
-                  src="/student_ai_chat_interface.png"
-                  alt="AI Tutor Chat Interface"
-                  width={800}
-                  height={1000}
-                  className="w-full h-auto"
-                  priority
-                  quality={85}
-                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 50vw"
-                  loading="eager"
-                />
+                <TeacherLessonPreview />
               </div>
             </div>
                   <div className="relative h-3 bg-gray-800 rounded-b-xl shadow-lg">
