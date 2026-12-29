@@ -116,7 +116,7 @@ export default function LessonPlayer<View>({ lesson, onHome, onResults }: Lesson
   useEffect(() => {
     const chat = chatRef.current
     chat?.scrollTo({ top: chat.scrollHeight, behavior: 'smooth' })
-  }, [state.shown, state.thinking, answer, asked.length, replied, offering])
+  }, [state.shown, state.thinking, answer, asked.length, replied, offering, done])
 
   // Sends the question being typed, or starts typing the next one
   const send = () => skipTo((next) => (state.draft ? next.sending : next.draft !== ''))
@@ -236,61 +236,61 @@ export default function LessonPlayer<View>({ lesson, onHome, onResults }: Lesson
                 )}
               </div>
             )}
-          </div>
 
-          {/* The student's message box */}
-          <div className="flex flex-shrink-0 items-center gap-2 border-t border-slate-200 p-2 sm:p-2.5">
-            {done ? (
-              <div className="mx-auto flex items-center gap-1 text-[13px] font-medium sm:gap-2 sm:text-xs sm:leading-[22px]">
-                <button
-                  type="button"
-                  onClick={startAgain}
-                  className={`${pressable} flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 sm:py-1`}
-                >
-                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                  Replay<span className="hidden sm:inline"> the lesson</span>
-                </button>
-                {solved && (
+            {/* The student's message box comes after the last message and moves down with the conversation */}
+            <div className="flex items-center gap-2 pt-0.5">
+              {done ? (
+                <div className="mx-auto flex items-center gap-1 text-[13px] font-medium sm:gap-2 sm:text-xs sm:leading-[22px]">
                   <button
                     type="button"
-                    onClick={onResults}
-                    className={`${pressable} demo-rise whitespace-nowrap rounded-md bg-slate-900 px-3 py-2 text-white hover:bg-slate-700 sm:py-1`}
+                    onClick={startAgain}
+                    className={`${pressable} flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 sm:py-1`}
                   >
-                    See results
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                    Replay<span className="hidden sm:inline"> the lesson</span>
                   </button>
-                )}
-              </div>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={send}
-                  aria-label="Ask the next question"
-                  className={`${pressable} flex h-9 min-w-0 flex-1 items-center justify-end overflow-hidden rounded-lg border px-3 text-left text-[13px] sm:h-[30px] sm:rounded-lg sm:px-3 sm:text-xs ${
-                    state.draft ? 'border-blue-400 ring-2 ring-blue-100' : 'border-slate-300'
-                  }`}
-                >
-                  {/* Sits left while short, and keeps the caret in view once long */}
-                  <span className="min-w-full flex-shrink-0 whitespace-pre">
-                    {state.draft ? (
-                      <span className="text-slate-900">{state.draft}<Caret /></span>
-                    ) : (
-                      <span className="text-slate-400">Ask a math question...</span>
-                    )}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={send}
-                  aria-label="Send"
-                  className={`${pressable} flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-white duration-150 sm:h-[30px] sm:w-[30px] sm:rounded-lg ${
-                    state.draft ? 'bg-blue-600 hover:bg-blue-700' : 'bg-slate-300 hover:bg-slate-400'
-                  } ${state.sending ? 'scale-90 bg-blue-800' : ''}`}
-                >
-                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </>
-            )}
+                  {solved && (
+                    <button
+                      type="button"
+                      onClick={onResults}
+                      className={`${pressable} demo-rise whitespace-nowrap rounded-md bg-slate-900 px-3 py-2 text-white hover:bg-slate-700 sm:py-1`}
+                    >
+                      See results
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={send}
+                    aria-label="Ask the next question"
+                    className={`${pressable} flex h-9 min-w-0 flex-1 items-center justify-end overflow-hidden rounded-lg border px-3 text-left text-[13px] sm:h-[30px] sm:rounded-lg sm:px-3 sm:text-xs ${
+                      state.draft ? 'border-blue-400 ring-2 ring-blue-100' : 'border-slate-300'
+                    }`}
+                  >
+                    {/* Sits left while short, and keeps the caret in view once long */}
+                    <span className="min-w-full flex-shrink-0 whitespace-pre">
+                      {state.draft ? (
+                        <span className="text-slate-900">{state.draft}<Caret /></span>
+                      ) : (
+                        <span className="text-slate-400">Ask a math question...</span>
+                      )}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={send}
+                    aria-label="Send"
+                    className={`${pressable} flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-white duration-150 sm:h-[30px] sm:w-[30px] sm:rounded-lg ${
+                      state.draft ? 'bg-blue-600 hover:bg-blue-700' : 'bg-slate-300 hover:bg-slate-400'
+                    } ${state.sending ? 'scale-90 bg-blue-800' : ''}`}
+                  >
+                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </div>

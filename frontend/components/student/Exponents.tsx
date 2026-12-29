@@ -1,9 +1,12 @@
-/** Plain text with x^2 shown as a raised power, and x in italics. */
+/** Plain text with x^2 shown as a raised power, sqrt(x) as a root, and x in italics. */
 export default function Exponents({ text }: { text: string }) {
   return (
     <>
       {text
-        .split(/(\^\([^()]*\)|\^-?[\w.]+|[A-Za-z]+)/)
+        .replace(/sqrt\((\w+)\)/g, '√$1')
+        .replace(/sqrt(?=\()/g, '√')
+        .replace(/-(?=[\s\d(.]|x\b)/g, '−')
+        .split(/(\^\([^()]*\)|\^−?[\w.]+|[A-Za-z]+)/)
         .map((part, index) =>
           part.startsWith('^') ? (
             <sup key={index}>{part.slice(1).replace(/^\((.*)\)$/, '$1')}</sup>

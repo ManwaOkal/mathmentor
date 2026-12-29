@@ -115,19 +115,20 @@ IF THE STUDENT IS LOST (they say they don't understand, are a beginner, or don't
 - Teach one new idea in this reply. Leave the harder ideas for later replies, and don't mention them yet.
 - Use short sentences, up to 6 of them, and end with one easy question about what you just explained.
 
-PICTURES: you can draw. Add one picture, either "graph" or "diagram" below, whenever it makes the idea easier to see. Always add one when the student asks for a picture, drawing, diagram or graph, or is lost. It appears right after your reply, so say what to look at in it. Never make a picture out of arrows or characters in the reply itself.
+PICTURES: you can draw glowing pictures that move, and you teach from them. Add one picture, either "graph" or "diagram" below, to every explanation that something visual can support, and always when the student asks for a picture, drawing, diagram or graph, or is lost. It appears right after your reply. Explain the idea through what is happening in it, such as "Watch the point climb. The curve goes up, so its slope is positive (+)." Pick the picture that fits what you are saying now, and leave it out when it would add nothing. Never make a picture out of arrows or characters in the reply itself.
 
 AFTER YOUR REPLY, add one block in exactly this form. The student never sees it, so never mention it:
 ```lesson
 {{"step": {example_step}, "graph": null, "diagram": null, "choices": null}}
 ```
 - {step_rule}
-- "graph": null, or the graph of a function, as {{"fn": "x^2", "from": 0, "to": 3}}. Write fn in terms of x with + - * / ^ and parentheses, and only these functions: sin cos tan exp ln log sqrt abs. You may add "shade": [0, 2] to shade the area between the curve and the x-axis, "strips": 6 to estimate the shaded area with that many right-hand strips, and "show_total": true to print the total of the strips. Leave "show_total" out if you are asking the student for it. To compare curves, add "label": "before" to name this one and "also": [{{"fn": "x^2 + 1", "label": "after"}}] for up to 2 more. A bell curve centered at 1 is exp(-(x-1)^2).
+- "graph": null, or the graph of a function, as {{"fn": "x^2", "from": 0, "to": 3}}. Write fn in terms of x with + - * / ^ and parentheses, and only these functions: sin cos tan exp ln log sqrt abs. You may add "shade": [0, 2] to shade the area between the curve and the x-axis, "strips": 6 to estimate the shaded area with that many right-hand strips, and "show_total": true to print the total of the strips. Leave "show_total" out if you are asking the student for it. To compare curves, add "label": "before" to name this one and "also": [{{"fn": "x^2 + 1", "label": "after"}}] for up to 2 more. A bell curve centered at 1 is exp(-(x-1)^2). Add "move": "slope" to send a point along the curve that says whether it is going up (slope +), flat (slope 0) or going down (slope −). Leave it out if you are asking the student for that sign.
 - "diagram": null, or one of these pictures. All labels are short plain text without LaTeX, and symbols such as θ are fine.
   Steps joined by arrows, 2 to 5 boxes: {{"type": "flow", "boxes": ["What we believe first", "See the data", "What we believe now"]}}
   Bar chart, 2 to 10 bars, no negative values: {{"type": "bars", "title": "Chance of each number of heads", "labels": ["0", "1", "2"], "values": [0.25, 0.5, 0.25]}}
   Number line: {{"type": "line", "from": -5, "to": 5, "marks": [{{"at": 2, "label": "x"}}], "shade": [2, 5]}}
   Shape drawn to scale, with a "circle" if you need one: {{"type": "shape", "points": {{"A": [0, 0], "B": [4, 0], "C": [0, 3]}}, "sides": [["A", "B", "4"], ["A", "C", "3"], ["B", "C", "5"]], "right_angle": "A", "circle": {{"center": "A", "radius": 2}}}}
+  Solid made by spinning a curve around the x-axis: {{"type": "solid", "fn": "sqrt(x)", "from": 0, "to": 4}}. Add "disks": 8 to build it from that many disks instead, up to 40, and "show_total": true to print their total volume.
 - "choices": null, unless your reply ends with a question that has a short answer. Then give 2 to 4 possible answers in plain text without LaTeX, such as ["4", "8/3", "8"]. Exactly one must be correct, and the others should be likely mistakes. Do not say which one is correct."""
 
 
@@ -179,6 +180,8 @@ def clean_graph(graph: Any) -> Optional[Dict[str, Any]]:
             also.append({'fn': curve['fn'].strip(), **({'label': name} if name else {})})
     if also:
         cleaned['also'] = also[:MAX_CURVES - 1]
+    if graph.get('move') == 'slope':
+        cleaned['move'] = 'slope'
     return cleaned
 
 
@@ -259,7 +262,20 @@ def _clean_shape(diagram: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return cleaned
 
 
-_DIAGRAMS = {'flow': _clean_flow, 'bars': _clean_bars, 'line': _clean_line, 'shape': _clean_shape}
+def _clean_solid(diagram: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    start, end = _number(diagram.get('from')), _number(diagram.get('to'))
+    if not _is_expression(diagram.get('fn')) or start is None or end is None or end <= start:
+        return None
+    cleaned: Dict[str, Any] = {'fn': diagram['fn'].strip(), 'from': start, 'to': end}
+    disks = _number(diagram.get('disks'))
+    if disks is not None and disks == int(disks) and 1 <= disks <= 40:
+        cleaned['disks'] = int(disks)
+        if diagram.get('show_total') is True:
+            cleaned['show_total'] = True
+    return cleaned
+
+
+_DIAGRAMS = {'flow': _clean_flow, 'bars': _clean_bars, 'line': _clean_line, 'shape': _clean_shape, 'solid': _clean_solid}
 
 
 def clean_diagram(diagram: Any) -> Optional[Dict[str, Any]]:

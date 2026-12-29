@@ -10,7 +10,7 @@ import re
 from lib.supabase_client import get_supabase_client
 from lib.auth_helpers import get_user_role, is_student, UserRole
 from rag_engine.generator import ResponseGenerator
-from rag_engine.prompts import format_conversational_tutor_prompt
+from rag_engine.prompts import HOW_TO_TEACH, format_conversational_tutor_prompt
 from rag_engine.document_prompts import format_document_specific_tutor_prompt
 from rag_engine.finetuned_prompts import format_activity_specific_finetuned_prompt
 from tutoring.lesson import clamp_step, draft_plan, lesson_instructions, read_plan, split_reply
@@ -874,7 +874,6 @@ async def conversational_tutor(
                 # Build prompt with retrieved chunks only (strict mode)
                 activity_metadata = activity.get('metadata', {})
                 settings = activity.get('settings', {})
-                teaching_style = activity.get('teaching_style') or settings.get('teaching_style') or activity_metadata.get('teaching_style') or 'guided'
                 difficulty = activity.get('difficulty', 'intermediate')
                 topic = activity.get('topic') or settings.get('topic') or activity_metadata.get('topic') or ''
                 
@@ -887,7 +886,6 @@ async def conversational_tutor(
                 # Create strict teacher-only prompt
                 system_instruction = f"""You are a math tutor teaching: {activity.get('title', 'Math Activity')}
 Topic: {topic}
-Teaching Style: {teaching_style}
 Difficulty: {difficulty}
 
 CRITICAL RULES:
@@ -954,7 +952,6 @@ Current phase: {teaching_phase}
                 # Fallback to regular prompt if segments not available
                 activity_metadata = activity.get('metadata', {})
                 settings = activity.get('settings', {})
-                teaching_style = settings.get('teaching_style') or activity_metadata.get('teaching_style') or 'guided'
                 difficulty = activity.get('difficulty', 'intermediate')
                 
                 # Get all teaching examples for this teacher (applies to all activities)
@@ -989,7 +986,6 @@ Current phase: {teaching_phase}
                         activity_id=request.activity_id,
                         activity_title=activity.get('title', 'Math Activity'),
                         activity_description=activity.get('description', ''),
-                        teaching_style=teaching_style,
                         difficulty=difficulty,
                         topic=topic,
                         conversation_history=request.conversation_history,
@@ -1006,7 +1002,6 @@ Current phase: {teaching_phase}
                         student_response=request.student_response,
                         current_question=current_question,
                         teaching_phase=teaching_phase,
-                        teaching_style=teaching_style,
                         difficulty=difficulty
                     )
         
@@ -1437,35 +1432,6 @@ async def get_activity_introduction(
         if not student_first_name or student_first_name == '':
             student_first_name = 'Student'
         
-        # Get teaching style from settings or metadata (check nested structures too)
-        teaching_style = None
-        if isinstance(settings, dict):
-            teaching_style = settings.get('teaching_style')
-        if not teaching_style and isinstance(metadata, dict):
-            teaching_style = metadata.get('teaching_style')
-        # Also check if settings itself is a dict with nested structure
-        if not teaching_style and isinstance(settings, dict):
-            # Check for nested structures
-            if 'topic' in settings and isinstance(settings.get('topic'), dict):
-                teaching_style = settings.get('topic', {}).get('teaching_style')
-        
-        # Default to guided if not found
-        if not teaching_style:
-            teaching_style = 'guided'
-        
-        # Define brief teaching style explanations for the introduction
-        teaching_style_explanations = {
-            'socratic': 'I\'ll guide you by asking questions to help you discover the answers yourself, rather than giving you direct solutions.',
-            'direct': 'I\'ll explain concepts clearly and directly, providing step-by-step instructions and clear explanations.',
-            'guided': 'I\'ll work through problems with you step-by-step, providing guidance and support as you learn.',
-            'discovery': 'I\'ll encourage you to explore and discover concepts yourself, with minimal guidance to help you think independently.',
-            'teacher': 'I\'ll teach you step-by-step in a clear, structured way, checking your understanding as we go and adapting to what you need.'
-        }
-        
-        # Get the teaching style explanation
-        teaching_explanation = teaching_style_explanations.get(teaching_style.lower() if isinstance(teaching_style, str) else 'guided', teaching_style_explanations['guided'])
-        
-        # Format introduction without teaching style explanation - make activity title stand out
         introduction = f"Hi {student_first_name}! I'm MathMentor, your math tutor. Today we'll be working on **{activity_title}**, a lesson your teacher prepared for you. This will help you practice {learning_objective_summary}. Take your time, try things out, and don't worry about getting everything right the first time - this activity is here to help you learn! When you're ready, let's begin!"
         
         return {"introduction": introduction}
@@ -1500,7 +1466,6 @@ async def get_phase_response(
         
         # Get topic from settings (where conversational activities store it), then metadata, then title
         topic = settings.get('topic') or metadata.get('topic') or activity.get('title', 'this topic')
-        teaching_style = settings.get('teaching_style') or metadata.get('teaching_style') or 'guided'
         difficulty = activity.get('difficulty', 'intermediate')
         
         # Get teacher's description - this is what the teacher wants the AI to teach
@@ -1544,15 +1509,6 @@ AI Response: {ex.get('desired_ai_response', '')}
             for msg in request.conversation_history[-5:]
         ])
         
-        # Define teaching style guidance
-        teaching_style_guidance = {
-            'socratic': 'SOCRATIC STYLE: Ask questions to guide discovery. Don\'t give direct answers - help students think through problems by asking probing questions. Encourage them to explain their reasoning. Example: "What do you think happens when...?" "Why might that be?" "Can you explain your thinking?"',
-            'direct': 'DIRECT STYLE: Explain concepts clearly and directly. Provide clear explanations, definitions, and step-by-step instructions. Be explicit about methods and procedures. Example: "Here\'s how we solve this: First... then... finally..."',
-            'guided': 'GUIDED STYLE: Provide step-by-step guidance with explanations. Break down problems into manageable steps, explain each step, and provide support as needed. Balance between explaining and letting students work. Example: "Let\'s work through this together. First, we need to..."',
-            'discovery': 'DISCOVERY STYLE: Let students explore and discover concepts themselves. Provide minimal guidance, ask open-ended questions, and let them experiment. Guide them when stuck but encourage independent thinking. Example: "Try working with this and see what patterns you notice..."',
-            'teacher': 'TEACHER STYLE: Act as a traditional teacher who listens to student needs and requests. When teaching a concept, FIRST provide a comprehensive, detailed explanation covering all key aspects of the concept. Explain what it is, how it works, why it matters, and provide clear examples. Use confident, authoritative language. After the detailed explanation, THEN ask for clarification (e.g., "Do you have any questions about this concept?" or "Is there anything you\'d like me to clarify?") OR ask if they\'re ready to try some practice questions (e.g., "Are you ready to try some questions on this?" or "Would you like to practice with some questions now?"). Be patient, encouraging, and responsive to what the student wants to learn. Example: "Let me explain [concept] in detail. [Comprehensive explanation with examples and display math]. Do you have any questions about this, or are you ready to try some practice questions?"'
-        }
-        
         # Define difficulty level guidance
         difficulty_guidance = {
             'beginner': 'BEGINNER LEVEL: Use simple language, basic examples, and fundamental concepts. Avoid advanced terminology. Break everything into very small steps. Use concrete examples and analogies. Be very patient and encouraging.',
@@ -1560,15 +1516,13 @@ AI Response: {ex.get('desired_ai_response', '')}
             'advanced': 'ADVANCED LEVEL: Use precise mathematical language and notation. Include complex examples and applications. Can move faster through concepts. Expect deeper understanding and abstract thinking.'
         }
         
-        style_instruction = teaching_style_guidance.get(teaching_style, teaching_style_guidance['guided'])
         difficulty_instruction = difficulty_guidance.get(difficulty, difficulty_guidance['intermediate'])
         
         if request.current_phase == 'introduction':
             teacher_instructions = f"\n\nTEACHER'S INSTRUCTIONS (FOLLOW THESE EXACTLY):\n{description}\n" if description else ""
             prompt = f"""You are starting a learning session about: {topic}
 
-**CRITICAL - TEACHING STYLE (YOU MUST USE THIS EXACTLY):**
-{style_instruction}
+{HOW_TO_TEACH}
 
 **CRITICAL - DIFFICULTY LEVEL (YOU MUST ADJUST TO THIS):**
 {difficulty_instruction}
@@ -1578,10 +1532,9 @@ Create a welcoming introduction that:
 1. Greets the student warmly
 2. **IMPORTANT**: Explain that you've been programmed by their teacher to teach using the teacher's specific methods and instructions
 3. Explains what you'll learn together - use the teacher's instructions above to guide what to teach
-4. Uses the {teaching_style} teaching style as specified
-5. Adjusts complexity to {difficulty} level
-6. Sets expectations for the conversation
-7. Makes them feel comfortable to ask questions
+4. Adjusts complexity to {difficulty} level
+5. Sets expectations for the conversation
+6. Makes them feel comfortable to ask questions
 
 Keep it friendly, inviting, and BRIEF (2-3 sentences maximum)!"""
         
@@ -1596,8 +1549,7 @@ Your teaching MUST align with what the teacher wants students to learn. Use this
             
             prompt = f"""You are in the TEACHING phase about: {topic}
 
-**CRITICAL - TEACHING STYLE (YOU MUST USE THIS EXACTLY):**
-{style_instruction}
+{HOW_TO_TEACH}
 
 **CRITICAL - DIFFICULTY LEVEL (YOU MUST ADJUST TO THIS):**
 {difficulty_instruction}
@@ -1612,12 +1564,11 @@ STUDENT'S LATEST INPUT:
 "{request.student_input}"
 
 Your task: Teach the concept clearly.
-- Use {teaching_style} teaching style EXACTLY as specified above - this determines HOW you teach
 - Adjust to {difficulty} difficulty level EXACTLY as specified above - this determines complexity and depth
 - Follow the teacher's instructions above EXACTLY - this is what they want students to learn
 - Explain step-by-step according to what the teacher specified
 - Use examples that align with the teacher's teaching goals and difficulty level
-- Check for understanding using the appropriate style
+- Check for understanding
 - Use $...$ for math notation
 - Keep it conversational
 - Be BRIEF (2-4 sentences maximum)
@@ -1635,8 +1586,7 @@ Make sure practice questions and guidance align with the teacher's learning obje
             
             prompt = f"""You are in the PRACTICE phase. The student has learned about {topic}.
 
-**CRITICAL - TEACHING STYLE (YOU MUST USE THIS EXACTLY):**
-{style_instruction}
+{HOW_TO_TEACH}
 
 **CRITICAL - DIFFICULTY LEVEL (YOU MUST ADJUST TO THIS):**
 {difficulty_instruction}
@@ -1651,12 +1601,10 @@ STUDENT'S INPUT:
 "{request.student_input}"
 
 Your task: Guide practice without giving answers.
-- Use {teaching_style} teaching style EXACTLY as specified above - this determines HOW you guide practice
 - Adjust practice difficulty to {difficulty} level EXACTLY as specified above
 - Focus practice on what the teacher wants students to learn (see instructions above)
-- Ask questions appropriate to the teaching style and difficulty level
-- Provide hints if stuck (style-appropriate)
-- Encourage thinking using the specified teaching style
+- Ask questions appropriate to the difficulty level
+- Provide hints if stuck
 - Connect back to what was taught (aligned with teacher's instructions)
 - Assess their approach
 - Be BRIEF (2-3 sentences maximum)
@@ -1674,8 +1622,7 @@ Your evaluation should focus on whether they understand the concepts the teacher
             
             prompt = f"""You are in the EVALUATION phase. Assess the student's understanding of {topic}.
 
-**CRITICAL - TEACHING STYLE (YOU MUST USE THIS EXACTLY):**
-{style_instruction}
+{HOW_TO_TEACH}
 
 **CRITICAL - DIFFICULTY LEVEL (YOU MUST ADJUST TO THIS):**
 {difficulty_instruction}
@@ -1690,10 +1637,9 @@ STUDENT'S INPUT:
 "{request.student_input}"
 
 Your task: Assess understanding through conversation.
-- Use {teaching_style} teaching style EXACTLY as specified above - this determines HOW you assess
 - Evaluate at {difficulty} difficulty level EXACTLY as specified above - adjust expectations accordingly
 - Evaluate based on what the teacher wants students to learn (see instructions above)
-- Ask assessment questions appropriate to the teaching style and difficulty level
+- Ask assessment questions appropriate to the difficulty level
 - Listen to their explanations
 - Provide constructive feedback
 - Identify gaps in understanding related to the teacher's learning objectives

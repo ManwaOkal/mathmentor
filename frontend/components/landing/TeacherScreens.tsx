@@ -6,7 +6,7 @@ import { MAX_PLAN_STEPS, toPlanSteps } from '@/lib/lesson'
 import { AppBar, Caret, fieldBox, JOIN_CODE, pressable, Screen, smallField, TEACHER, TeacherTabs, useScreens, type TeacherTab } from './demoUi'
 import LessonPlayer from './LessonPlayer'
 import { SOLIDS_LESSON } from './lessons/solids'
-import { averageOf, MOMENTS, resultsFor, ROOMS, STUDENTS, STYLES, type Activity, type Room, type Student, type Style } from './teacherDemoData'
+import { averageOf, LEVELS, MOMENTS, resultsFor, ROOMS, STUDENTS, type Activity, type Level, type Room, type Student } from './teacherDemoData'
 import { typeText, useDemoPlayer, type Frame } from './useDemoPlayer'
 
 /**
@@ -234,7 +234,6 @@ function ActivityDetails({
   )
 }
 
-const LEVELS = ['Beginner', 'Intermediate', 'Advanced']
 
 /** A row of choices where one is always picked. */
 function Choices<Option extends string>({ label, options, value, onPick }: { label: string; options: readonly Option[]; value: Option; onPick: (option: Option) => void }) {
@@ -273,10 +272,9 @@ function ActivitySettings({
   source: Source
   onHome: () => void
   onBack: () => void
-  onCreate: (level: string) => void
+  onCreate: (level: Level) => void
 }) {
   const [level, setLevel] = useState(room.activities[0].level)
-  const [style, setStyle] = useState<Style>(STYLES[0])
   const [creating, setCreating] = useState(false)
   const finish = useRef(onCreate)
   finish.current = onCreate
@@ -288,7 +286,7 @@ function ActivitySettings({
   }, [creating, level])
 
   return (
-    <Screen label="A teacher chooses the difficulty and teaching style, then creates the activity">
+    <Screen label="A teacher chooses the difficulty, sees how the lesson would start, then creates the activity">
       <AppBar title={room.name} user={TEACHER} onHome={onHome} />
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-3.5 sm:gap-3.5 sm:p-5">
         <div className="flex items-center justify-between gap-2">
@@ -305,12 +303,11 @@ function ActivitySettings({
         </div>
         <Choices label="Difficulty" options={LEVELS} value={level} onPick={setLevel} />
         <div>
-          <Choices label="Teaching Style" options={STYLES} value={style} onPick={setStyle} />
-          {/* How the tutor would open the same lesson in the chosen style */}
+          <div className="text-[12px] font-semibold text-slate-900 sm:text-[11px]">How MathMentor would start</div>
           <div className={`${card} mt-3 flex gap-2.5 p-3 text-[12px] leading-[1.45] sm:mt-2.5 sm:text-[11px]`}>
             <TutorAvatar />
-            <p key={style} aria-live="polite" className="demo-rise min-h-[2.9em] flex-1 text-slate-900">
-              {room.openings[style]}
+            <p key={level} aria-live="polite" className="demo-rise min-h-[4.35em] flex-1 text-slate-900">
+              {room.openings[level]}
             </p>
           </div>
         </div>
@@ -332,7 +329,7 @@ function ActivitySettings({
   )
 }
 
-function CreateActivity({ room, onHome, onCreate }: { room: Room; onHome: () => void; onCreate: (level: string) => void }) {
+function CreateActivity({ room, onHome, onCreate }: { room: Room; onHome: () => void; onCreate: (level: Level) => void }) {
   const [step, setStep] = useState<'details' | 'settings'>('details')
   const [filledIn, setFilledIn] = useState(false)
   const [source, setSource] = useState<Source>('documents')
@@ -866,7 +863,7 @@ export default function TeacherDemo({ start }: { start: TeacherScreen }) {
   const change = (id: string, changes: Partial<Activity>) =>
     setRooms(rooms.map((other) => ({ ...other, activities: other.activities.map((activity) => (activity.id === id ? { ...activity, ...changes } : activity)) })))
 
-  const create = (level: string) => {
+  const create = (level: Level) => {
     const { id } = room.activities[0]
     change(id, { level })
     setDeleted(deleted.filter((other) => other !== id))

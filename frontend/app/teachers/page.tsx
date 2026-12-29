@@ -20,7 +20,7 @@ const STEPS: DemoStep[] = [
   },
   {
     title: 'Create Activities',
-    text: 'Choose whether to use your own curriculum materials or general AI knowledge sources. Create engaging learning activities tailored to your teaching style.',
+    text: 'Choose whether to use your own curriculum materials or general AI knowledge sources. Create engaging learning activities tailored to your class.',
     demo: <TeacherDemo start="create" />,
     note: { paper: 'blue', sketch: 'strips', formula: 'area' },
   },

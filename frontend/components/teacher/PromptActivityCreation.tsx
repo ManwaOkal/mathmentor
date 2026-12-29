@@ -30,7 +30,6 @@ interface UploadedDocument {
 }
 
 type KnowledgeSourceMode = 'TEACHER_DOCS' | 'GENERAL'
-type TeachingStyle = 'guided' | 'step-by-step' | 'conceptual' | 'exam-focused'
 
 export default function PromptActivityCreation({
   classroomId,
@@ -45,7 +44,6 @@ export default function PromptActivityCreation({
   const [lessonPlan, setLessonPlan] = useState('')
   const [topic, setTopic] = useState('')
   const [difficulty, setDifficulty] = useState<'beginner' | 'intermediate' | 'advanced'>('intermediate')
-  const [teachingStyle, setTeachingStyle] = useState<TeachingStyle>('guided')
   const [knowledgeSourceMode, setKnowledgeSourceMode] = useState<KnowledgeSourceMode>('GENERAL')
   const [uploadedDocuments, setUploadedDocuments] = useState<UploadedDocument[]>([])
   const [uploading, setUploading] = useState(false)
@@ -321,7 +319,6 @@ export default function PromptActivityCreation({
         description: description.trim(),
         topic: topic.trim(),
         difficulty: difficulty,
-        teaching_style: teachingStyle,
         estimated_time_minutes: 15,
         classroom_id: classroomId,
         knowledge_source_mode: knowledgeSourceMode,
@@ -356,7 +353,6 @@ export default function PromptActivityCreation({
       setLessonPlan('')
       setTopic('')
       setDifficulty('intermediate')
-      setTeachingStyle('guided')
       setKnowledgeSourceMode('GENERAL')
       setUploadedDocuments([])
       setProcessingStatus({ status: 'idle', message: '' })
@@ -402,7 +398,7 @@ export default function PromptActivityCreation({
                topic.trim().length > 0 &&
                (knowledgeSourceMode === 'GENERAL' || readyDocsCount > 0)
       case 2:
-        return true // Difficulty and teaching style have defaults
+        return true // Difficulty has a default
       default:
         return false
     }
@@ -826,7 +822,7 @@ export default function PromptActivityCreation({
           <div className="space-y-6 animate-in fade-in duration-200">
             <div className="pb-3 border-b border-gray-100">
               <h3 className="text-base font-bold text-gray-900 mb-0.5">Activity Settings</h3>
-              <p className="text-xs text-gray-500">Configure difficulty and teaching approach</p>
+              <p className="text-xs text-gray-500">How hard should it be? MathMentor adapts how it teaches to each student.</p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -843,23 +839,6 @@ export default function PromptActivityCreation({
               <option value="beginner">Beginner</option>
               <option value="intermediate">Intermediate</option>
               <option value="advanced">Advanced</option>
-            </select>
-          </div>
-
-          <div>
-                <label className="block text-xs font-semibold text-gray-900 mb-2">
-                  Teaching Style <span className="text-red-500">*</span>
-            </label>
-            <select
-              value={teachingStyle}
-              onChange={(e) => setTeachingStyle(e.target.value as any)}
-                  className="w-full px-4 py-2.5 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-gray-400 text-sm text-gray-900 cursor-pointer bg-white transition-all duration-200 hover:border-gray-300"
-              disabled={processingStatus.status === 'processing'}
-            >
-              <option value="guided">Guided</option>
-              <option value="step-by-step">Step-by-step</option>
-              <option value="conceptual">Conceptual</option>
-              <option value="exam-focused">Exam-focused</option>
             </select>
           </div>
         </div>

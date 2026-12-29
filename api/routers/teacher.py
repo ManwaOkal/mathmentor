@@ -86,7 +86,6 @@ class TestAIRequest(BaseModel):
 class TeachingFlowRequest(BaseModel):
     topic: str
     difficulty: str = "intermediate"
-    teaching_style: str = "guided"
     learning_objectives: Optional[List[str]] = None
     assessment_criteria: Optional[List[str]] = None
 
@@ -95,7 +94,6 @@ class CreateConversationalActivityRequest(BaseModel):
     description: Optional[str] = None
     topic: str
     difficulty: str = "intermediate"
-    teaching_style: str = "guided"
     estimated_time_minutes: int = 15
     classroom_id: Optional[str] = None
     knowledge_source_mode: Optional[str] = "GENERAL"  # TEACHER_DOCS or GENERAL
@@ -2190,7 +2188,6 @@ AI Response: {ex.get('desired_ai_response', '')}
 
 TOPIC TO TEACH: {request.topic}
 DIFFICULTY: {request.difficulty}
-TEACHING STYLE: {request.teaching_style}
 
 {examples_text}
 
@@ -2199,7 +2196,7 @@ TEACHING FLOW REQUIREMENTS:
 PHASE 1: TEACH (5-7 minutes)
 - Introduce the concept clearly
 - Use appropriate examples for {request.difficulty} level
-- Explain step-by-step in {request.teaching_style} style
+- Explain step-by-step
 - Use $...$ for math notation
 
 PHASE 2: PRACTICE (5-7 minutes)
@@ -2272,7 +2269,6 @@ async def create_conversational_activity(
         # We'll generate a basic structure, full flow can be generated on-demand
         teaching_flow = f"""Conversational learning experience for: {request.topic}
 
-Teaching Style: {request.teaching_style}
 Difficulty: {request.difficulty}
 Estimated Time: {request.estimated_time_minutes} minutes
 
@@ -2293,7 +2289,7 @@ Based on {len(relevant_examples)} teaching examples."""
                     examples_text += f"\nExample {i+1}: {ex.get('topic', 'N/A')}\n"
             
             flow_prompt = f"""Create a brief conversational learning flow for: {request.topic}
-Teaching Style: {request.teaching_style}, Difficulty: {request.difficulty}
+Difficulty: {request.difficulty}
 {examples_text}
 Keep it concise - focus on key teaching points and conversation structure."""
             
@@ -2315,7 +2311,6 @@ Keep it concise - focus on key teaching points and conversation structure."""
         # Prepare metadata/settings data
         activity_metadata = {
             'topic': request.topic,
-            'teaching_style': request.teaching_style,
             'teaching_flow': teaching_flow,
             'based_on_examples': len(relevant_examples),
             'conversational': True,
@@ -2378,8 +2373,7 @@ Keep it concise - focus on key teaching points and conversation structure."""
             # Use settings column (exists in schema). The plan lives only here, so there is one copy to edit.
             'settings': {**activity_metadata, 'lesson_plan': lesson_plan} if lesson_plan else activity_metadata,
             'knowledge_source_mode': knowledge_source_mode,
-            'topic': request.topic,
-            'teaching_style': request.teaching_style
+            'topic': request.topic
         }
         
         # Try to add metadata and classroom_id columns if migrations have been run
@@ -2484,7 +2478,6 @@ Keep it concise - focus on key teaching points and conversation structure."""
             
             return {
                 "activity_id": activity_id,
-                "teaching_style": request.teaching_style,
                 "estimated_time": f"{request.estimated_time_minutes} minutes",
                 "phases": ["introduction", "teach", "practice", "evaluate"],
                 "assigned_count": assigned_count,

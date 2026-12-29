@@ -4,6 +4,8 @@ Teaching examples apply to all activities and follow the same design pattern as 
 """
 from typing import List, Dict, Optional, Any
 
+from rag_engine.prompts import HOW_TO_TEACH
+
 def create_teaching_prompt(student_input: str, teaching_examples: List[Dict]) -> str:
     """
     Create prompt that incorporates teaching examples for fine-tuning AI behavior.
@@ -260,7 +262,6 @@ def format_activity_specific_finetuned_prompt(
     activity_id: Optional[str] = None,
     activity_title: Optional[str] = None,
     activity_description: Optional[str] = None,
-    teaching_style: str = "guided",
     difficulty: str = "intermediate",
     topic: Optional[str] = None,
     conversation_history: Optional[List[Dict]] = None,
@@ -276,7 +277,6 @@ def format_activity_specific_finetuned_prompt(
         activity_id: (Not used - examples apply to all activities)
         activity_title: Activity title for context and topic matching
         activity_description: Activity description (teacher's instructions)
-        teaching_style: Teaching style (socratic, direct, guided, discovery)
         difficulty: Difficulty level (beginner, intermediate, advanced)
         topic: Topic for matching examples by relevance
         conversation_history: Previous conversation messages
@@ -303,15 +303,6 @@ def format_activity_specific_finetuned_prompt(
     if topic:
         activity_context += f"Topic: {topic}\n"
     
-    # Define teaching style guidance (same as in prompts.py)
-    teaching_style_guidance = {
-        'socratic': 'SOCRATIC STYLE: Ask questions to guide discovery. Don\'t give direct answers - help students think through problems by asking probing questions. Encourage them to explain their reasoning.',
-        'direct': 'DIRECT STYLE: Explain concepts clearly and directly. Provide clear explanations, definitions, and step-by-step instructions. Be explicit about methods and procedures.',
-        'guided': 'GUIDED STYLE: Provide step-by-step guidance with explanations. Break down problems into manageable steps, explain each step, and provide support as needed.',
-        'discovery': 'DISCOVERY STYLE: Let students explore and discover concepts themselves. Provide minimal guidance, ask open-ended questions, and let them experiment.',
-        'teacher': 'TEACHER STYLE: Act as a traditional teacher who listens to student needs and requests. When teaching a concept, FIRST provide a comprehensive, detailed explanation covering all key aspects of the concept. Explain what it is, how it works, why it matters, and provide clear examples. Use confident, authoritative language. After the detailed explanation, THEN ask for clarification (e.g., "Do you have any questions about this concept?" or "Is there anything you\'d like me to clarify?") OR ask if they\'re ready to try some practice questions (e.g., "Are you ready to try some questions on this?" or "Would you like to practice with some questions now?"). Be patient, encouraging, and responsive to what the student wants to learn. Use display math (\[...\]) for calculations and break explanations into visual steps.'
-    }
-    
     # Define difficulty level guidance (same as in prompts.py)
     difficulty_guidance = {
         'beginner': 'BEGINNER LEVEL: Use simple language, basic examples, and fundamental concepts. Avoid advanced terminology. Break everything into very small steps.',
@@ -319,7 +310,6 @@ def format_activity_specific_finetuned_prompt(
         'advanced': 'ADVANCED LEVEL: Use precise mathematical language and notation. Include complex examples and applications.'
     }
     
-    style_instruction = teaching_style_guidance.get(teaching_style.lower(), teaching_style_guidance['guided'])
     difficulty_instruction = difficulty_guidance.get(difficulty.lower(), difficulty_guidance['intermediate'])
     
     # Build examples section
@@ -355,8 +345,7 @@ def format_activity_specific_finetuned_prompt(
         prompt = f"""You are MathMentor, an AI math tutor. You have been programmed by the student's teacher to teach using their specific methods and instructions. You are fine-tuned with teaching examples that apply to all activities.
 
 {activity_context}
-**CRITICAL - TEACHING STYLE (YOU MUST USE THIS EXACTLY):**
-{style_instruction}
+{HOW_TO_TEACH}
 
 **CRITICAL - DIFFICULTY LEVEL (YOU MUST ADJUST TO THIS):**
 {difficulty_instruction}
@@ -367,7 +356,6 @@ def format_activity_specific_finetuned_prompt(
 
 **YOUR TASK**: 
 - You have been programmed by the teacher to follow their specific teaching approach
-- Use {teaching_style} teaching style EXACTLY as specified above
 - Adjust to {difficulty} difficulty level EXACTLY as specified above
 - Follow the teacher's instructions and examples above
 - Provide comprehensive teaching that matches the examples
@@ -389,8 +377,7 @@ Your response:"""
         prompt = f"""You are MathMentor, guiding a student through practice questions with fine-tuning from teaching examples.
 
 {activity_context}
-**CRITICAL - TEACHING STYLE (YOU MUST USE THIS EXACTLY):**
-{style_instruction}
+{HOW_TO_TEACH}
 
 **CRITICAL - DIFFICULTY LEVEL (YOU MUST ADJUST TO THIS):**
 {difficulty_instruction}
@@ -402,7 +389,7 @@ Your response:"""
 **YOUR TASK - CRITICAL ORDER**: 
 1. **FIRST**: Determine if the student's answer is CORRECT by analyzing their response
 2. **If answer is CORRECT**: Acknowledge it immediately with clear praise (e.g., "That's correct!", "Exactly right!", "Perfect!") and move forward - DO NOT ask to double-check, verify, or confirm
-3. **If answer is WRONG or INCOMPLETE**: Guide them to discover the correct approach using {teaching_style} style
+3. **If answer is WRONG or INCOMPLETE**: Guide them to the correct approach
 4. Use proper math notation with $...$
 5. Be encouraging and supportive
 
@@ -417,8 +404,7 @@ Your response:"""
         prompt = f"""You are MathMentor, an AI math tutor fine-tuned with teaching examples that apply to all activities.
 
 {activity_context}
-**CRITICAL - TEACHING STYLE (YOU MUST USE THIS EXACTLY):**
-{style_instruction}
+{HOW_TO_TEACH}
 
 **CRITICAL - DIFFICULTY LEVEL (YOU MUST ADJUST TO THIS):**
 {difficulty_instruction}
@@ -428,7 +414,6 @@ Your response:"""
 "{student_input}"
 
 **YOUR TASK**: 
-- Use {teaching_style} teaching style EXACTLY as specified above
 - Adjust to {difficulty} difficulty level EXACTLY as specified above
 - Follow the teacher's instructions and examples above
 - Use proper math notation with $...$

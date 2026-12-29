@@ -783,7 +783,6 @@ class ApiClient {
     description?: string
     topic: string
     difficulty: string
-    teaching_style: string
     estimated_time_minutes: number
     classroom_id?: string
     knowledge_source_mode?: 'TEACHER_DOCS' | 'GENERAL'
@@ -1226,7 +1225,6 @@ class ApiClient {
   async testTeachingFlow(data: {
     topic: string
     difficulty?: string
-    teaching_style?: string
     learning_objectives?: string[]
     assessment_criteria?: string[]
   }): Promise<string> {

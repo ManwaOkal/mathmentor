@@ -28,7 +28,6 @@ interface UploadedDocument {
 }
 
 type KnowledgeSourceMode = 'TEACHER_DOCS' | 'GENERAL'
-type TeachingStyle = 'guided' | 'step-by-step' | 'conceptual' | 'exam-focused'
 
 export default function ActivityCreation({
   classroomId,
@@ -39,7 +38,6 @@ export default function ActivityCreation({
   const [description, setDescription] = useState('')
   const [topic, setTopic] = useState('')
   const [difficulty, setDifficulty] = useState<'beginner' | 'intermediate' | 'advanced'>('intermediate')
-  const [teachingStyle, setTeachingStyle] = useState<TeachingStyle>('guided')
   const [knowledgeSourceMode, setKnowledgeSourceMode] = useState<KnowledgeSourceMode>('GENERAL')
   const [uploadedDocuments, setUploadedDocuments] = useState<UploadedDocument[]>([])
   const [uploading, setUploading] = useState(false)
@@ -242,7 +240,6 @@ export default function ActivityCreation({
         description: description.trim(),
         topic: topic.trim(),
         difficulty: difficulty,
-        teaching_style: teachingStyle,
         estimated_time_minutes: 15,
         classroom_id: classroomId,
         knowledge_source_mode: knowledgeSourceMode,
@@ -275,7 +272,6 @@ export default function ActivityCreation({
       setDescription('')
       setTopic('')
       setDifficulty('intermediate')
-      setTeachingStyle('guided')
       setKnowledgeSourceMode('GENERAL')
       setUploadedDocuments([])
       setProcessingStatus({ status: 'idle', message: '' })
@@ -434,24 +430,6 @@ export default function ActivityCreation({
               <option value="beginner">Beginner</option>
               <option value="intermediate">Intermediate</option>
               <option value="advanced">Advanced</option>
-            </select>
-          </div>
-
-          {/* Teaching Style */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Teaching Style *
-            </label>
-            <select
-              value={teachingStyle}
-              onChange={(e) => setTeachingStyle(e.target.value as any)}
-              className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
-              disabled={processingStatus.status === 'processing'}
-            >
-              <option value="guided">Guided</option>
-              <option value="step-by-step">Step-by-step</option>
-              <option value="conceptual">Conceptual</option>
-              <option value="exam-focused">Exam-focused</option>
             </select>
           </div>
         </div>

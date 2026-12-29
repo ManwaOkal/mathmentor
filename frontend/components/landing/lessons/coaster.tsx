@@ -2,24 +2,15 @@
 
 import { useRef, useState } from 'react'
 import { Frac, Maths, Sup, V } from '../demoUi'
-import { AMBER, blend, CYAN, during, ease, glow, GREEN, GREY, heightAt, heightsOf, line, PINK, pointOn, rgba, spark, TAU, trace, WHITE, words, type Point } from './draw'
+import { AMBER, CYAN, during, ease, glow, GREEN, GREY, heightAt, heightsOf, line, PINK, pointOn, rgba, spark, TAU, trace, WHITE, words, type Point } from './draw'
 import ExplorerScreen, { Slider } from './ExplorerScreen'
 import { HELLO, type Lesson } from './lesson'
+import { drawTouch, lean, placeIn, steepness, steps, type Area, type Curve } from './graphDrawing'
 import LiveCanvas from './LiveCanvas'
 
 /** What the sign of the slope says about a roller coaster track, y = x³ − 3x. */
 
 type View = { mode: 'climb' | 'drop' | 'top' | 'both' | 'ride' | 'ask' }
-
-interface Curve {
-  height: (x: number) => number
-  slope: (x: number) => number
-  from: number
-  to: number
-  /** The heights, and the slopes, that the picture has room for */
-  heights: [number, number]
-  slopes: [number, number]
-}
 
 const COASTER: Curve = {
   height: (x) => x ** 3 - 3 * x,
@@ -49,23 +40,6 @@ function trackFrom(stroke: Point[], h: number): Curve | null {
 
 /* ---------- Drawing ---------- */
 
-interface Area {
-  left: number
-  right: number
-  top: number
-  bottom: number
-}
-
-/** Where a point of a graph goes in the picture. */
-const placeIn =
-  ({ left, right, top, bottom }: Area, { from, to }: Curve, [low, high]: [number, number]) =>
-  (x: number, y: number): Point => [left + ((x - from) / (to - from)) * (right - left), bottom - ((y - low) / (high - low || 1)) * (bottom - top)]
-
-const steps = ({ from, to }: Curve, count: number, until = to) => Array.from({ length: count + 1 }, (_, n) => from + ((until - from) * n) / count)
-
-/** Blue where the track climbs, pink where it drops, and yellow where it is flat. */
-const steepness = (slope: number) => blend(AMBER, slope > 0 ? CYAN : PINK, Math.min(1, Math.abs(slope) / 1.4))
-
 function drawTrack(ctx: CanvasRenderingContext2D, area: Area, curve: Curve) {
   const place = placeIn(area, curve, curve.heights)
   const ground = area.bottom + 7
@@ -91,12 +65,6 @@ function drawTrack(ctx: CanvasRenderingContext2D, area: Area, curve: Curve) {
   trace(ctx, track)
   glow(ctx, color, 2)
   return place
-}
-
-/** How the track leans in the picture, which is stretched to fit its box. */
-function lean(place: (x: number, y: number) => Point, slope: number) {
-  const [from, to] = [place(0, 0), place(1, slope)]
-  return Math.atan2(to[1] - from[1], to[0] - from[0])
 }
 
 /** A train of three cars, the first of them at x. */
@@ -130,14 +98,6 @@ function drawTrain(ctx: CanvasRenderingContext2D, place: (x: number, y: number) 
     // The next car is a little way back along the track
     for (let n = 0; n < 6; n++) at -= ((size * 2.35) / 6 / across) * Math.cos(lean(place, curve.slope(at)))
   }
-}
-
-/** A straight line through a point of the graph. */
-function drawTouch(ctx: CanvasRenderingContext2D, place: (x: number, y: number) => Point, at: Point, slope: number, reach: number, color: string) {
-  const angle = lean(place, slope)
-  const [dx, dy] = [Math.cos(angle) * reach, Math.sin(angle) * reach]
-  trace(ctx, [[at[0] - dx, at[1] - dy], [at[0] + dx, at[1] + dy]])
-  glow(ctx, color, 1.7)
 }
 
 /** The slope at every point, drawn up to x and faint after that. */

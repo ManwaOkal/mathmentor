@@ -16,6 +16,8 @@ export interface LessonGraph {
   /** What the curve stands for, and up to two more curves on the same axes */
   label?: string
   also?: { fn: string; label?: string }[]
+  /** A point that rides along the curve, showing the sign of its slope */
+  move?: 'slope'
 }
 
 /** Pictures that are not graphs of functions. */
@@ -30,6 +32,7 @@ export type LessonDiagram =
       right_angle?: string
       circle?: { center: string; radius: number }
     }
+  | { type: 'solid'; fn: string; from: number; to: number; disks?: number; show_total?: boolean }
 
 export interface LessonExtras {
   /** Index of the plan step the student is on; equals the number of steps once all are done */

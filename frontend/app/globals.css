@@ -310,6 +310,12 @@ h1, h2, h3, h4, h5, h6 {
   }
 }
 
+@keyframes chat-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
 @keyframes demo-send {
   from {
     opacity: 0;
@@ -356,6 +362,11 @@ h1, h2, h3, h4, h5, h6 {
   animation: demo-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
+.chat-grow {
+  transform-origin: bottom;
+  animation: chat-grow 900ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
 .demo-send {
   transform-origin: bottom right;
   animation: demo-send 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
@@ -373,6 +384,7 @@ h1, h2, h3, h4, h5, h6 {
   .demo-word,
   .chat-word,
   .demo-rise,
+  .chat-grow,
   .demo-send,
   .demo-dot,
   .demo-caret {

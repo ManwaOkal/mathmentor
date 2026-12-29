@@ -24,7 +24,6 @@ export default function EditActivityModal({
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [difficulty, setDifficulty] = useState<'beginner' | 'intermediate' | 'advanced'>('intermediate')
-  const [teachingStyle, setTeachingStyle] = useState<'socratic' | 'direct' | 'guided' | 'discovery' | 'teacher'>('guided')
   const [lessonPlan, setLessonPlan] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -37,11 +36,6 @@ export default function EditActivityModal({
       setDescription(activity.description || '')
       setLessonPlan((activity.settings?.lesson_plan?.steps || []).join('\n'))
       setDifficulty(activity.difficulty as 'beginner' | 'intermediate' | 'advanced' || 'intermediate')
-      // Get teaching style from settings or metadata
-      const settings = activity.settings || {}
-      const metadata = activity.metadata || {}
-      const style = settings.teaching_style || metadata.teaching_style || 'guided'
-      setTeachingStyle(style as 'socratic' | 'direct' | 'guided' | 'discovery' | 'teacher')
     }
   }, [activity])
 
@@ -60,7 +54,6 @@ export default function EditActivityModal({
         throw new Error('Authentication required. Please log in again.')
       }
 
-      // Merge existing settings with teaching style
       const existingSettings = activity.settings || {}
       const updatePayload: {
         title: string
@@ -74,7 +67,6 @@ export default function EditActivityModal({
         difficulty: difficulty,
         settings: {
           ...existingSettings,
-          teaching_style: teachingStyle,
           // Changing a drafted plan makes it the teacher's own
           lesson_plan: lessonPlan.trim() === savedPlanText
             ? savedPlan
@@ -203,24 +195,6 @@ export default function EditActivityModal({
                 <option value="beginner">Beginner</option>
                 <option value="intermediate">Intermediate</option>
                 <option value="advanced">Advanced</option>
-              </select>
-            </div>
-
-            {/* Teaching Style */}
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                Way of Teaching <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={teachingStyle}
-                onChange={(e) => setTeachingStyle(e.target.value as any)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent cursor-pointer"
-              >
-                <option value="socratic">Socratic (Ask questions)</option>
-                <option value="direct">Direct (Explain clearly)</option>
-                <option value="guided">Guided (Step-by-step)</option>
-                <option value="discovery">Discovery (Let student explore)</option>
-                <option value="teacher">Teacher (Listen & explain step-by-step)</option>
               </select>
             </div>
           </div>

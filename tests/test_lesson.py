@@ -107,6 +107,10 @@ def test_diagrams_that_can_be_drawn():
     assert clean_diagram(TRIANGLE) == {**TRIANGLE, 'sides': [{'ends': ['A', 'B'], 'label': '4'}, {'ends': ['A', 'C'], 'label': '3'}, {'ends': ['B', 'C']}]}
     circle = {'type': 'shape', 'points': {'O': [0, 0]}, 'circle': {'center': 'O', 'radius': 3}}
     assert clean_diagram(circle) == circle
+    solid = {'type': 'solid', 'fn': 'sqrt(x)', 'from': 0, 'to': 4}
+    assert clean_diagram({**solid, 'show_total': True}) == solid
+    assert clean_diagram({**solid, 'disks': 8, 'show_total': True}) == {**solid, 'disks': 8, 'show_total': True}
+    assert clean_diagram({**solid, 'disks': 900}) == solid
 
 
 @pytest.mark.parametrize('diagram', [
@@ -115,6 +119,7 @@ def test_diagrams_that_can_be_drawn():
     {'type': 'bars', 'labels': ['a', 'b'], 'values': [0, 0]}, {'type': 'bars', 'labels': ['a', 'b'], 'values': [1, 'x']}, {'type': 'line', 'from': 0, 'to': 5},
     {'type': 'line', 'from': 5, 'to': 0, 'shade': [1, 2]}, {**TRIANGLE, 'points': []}, {**TRIANGLE, 'points': {'A': [0, 0]}}, {**TRIANGLE, 'sides': []},
     {**TRIANGLE, 'sides': [['A', 'A']]}, {**TRIANGLE, 'sides': [[{}, 'B']]}, {**TRIANGLE, 'points': {'A': [0, 0], 'B': [4, None]}},
+    {'type': 'solid', 'fn': 'run(x)', 'from': 0, 'to': 4}, {'type': 'solid', 'fn': 'x', 'from': 4, 'to': 4}, {'type': 'solid', 'fn': 'x', 'from': 0},
     {'type': 'shape', 'points': {'O': [0, 0]}, 'circle': {'center': 'O', 'radius': 0}}, {'type': 'shape', 'points': {'O': [0, 0]}, 'circle': {'center': [], 'radius': 1}},
 ])
 def test_diagrams_that_cannot_be_drawn_are_dropped(diagram):
@@ -124,7 +129,13 @@ def test_diagrams_that_cannot_be_drawn_are_dropped(diagram):
 def test_a_lost_student_gets_a_picture_and_the_basics():
     for plan in (PLAN, None):
         told = lesson_instructions(plan, 0)
-        assert 'IF THE STUDENT IS LOST' in told and 'Always add one when the student asks for a picture' in told
+        assert 'IF THE STUDENT IS LOST' in told and 'always when the student asks for a picture' in told
+
+
+def test_a_point_can_ride_along_the_curve():
+    graph = {'fn': 'x^3 - 3x', 'from': -2, 'to': 2}
+    assert clean_graph({**graph, 'move': 'slope'}) == {**graph, 'move': 'slope'}
+    assert clean_graph({**graph, 'move': 'sideways'}) == graph
 
 
 def test_choices():

@@ -648,11 +648,8 @@ You've shown excellent mathematical thinking throughout this activity. Keep up t
       />
 
       {/* Chat Container */}
-      <main className="flex-1 min-h-0 overflow-hidden bg-gradient-to-b from-white to-slate-50/50">
-        <div className="mx-auto h-full max-w-6xl">
-        <div className="h-full min-w-0 flex flex-col px-3 sm:px-4 md:px-6 lg:px-8 overflow-x-hidden">
-          {/* Messages Container */}
-          <div className="flex-1 overflow-y-auto overflow-x-hidden py-6 sm:py-8 md:py-10 space-y-4 sm:space-y-5 scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent">
+      <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-gradient-to-b from-white to-slate-50/50 scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent">
+        <div className="mx-auto min-w-0 max-w-6xl space-y-4 px-3 py-6 sm:space-y-5 sm:px-4 sm:py-8 md:px-6 md:py-10 lg:px-8">
             {messages.map((message, index) => {
               const isUser = message.role === 'user'
               const showAvatar = index === 0 || messages[index - 1]?.role !== message.role
@@ -688,7 +685,7 @@ You've shown excellent mathematical thinking throughout this activity. Keep up t
                             <MarkdownRenderer content={message.content} reveal={message.isNew} />
                           </div>
                           {hasPicture(message.extras) && (
-                            <div className="mt-4 max-w-sm">
+                            <div className="mt-4 max-w-md">
                               <LessonPicture extras={message.extras} />
                             </div>
                           )}
@@ -743,57 +740,50 @@ You've shown excellent mathematical thinking throughout this activity. Keep up t
               </div>
             )}
             
-            <div ref={messagesEndRef} />
-          </div>
-        </div>
+            {/* The message box comes right after the conversation and moves down as it grows */}
+            {!completed && (
+              <form onSubmit={handleSubmit} className="flex items-center gap-2 pt-1 sm:gap-3 sm:px-11 md:px-12">
+                <div className="flex-1 relative">
+                  <div className="absolute inset-0 bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl blur-sm opacity-50"></div>
+                  <div className="relative bg-white border-2 border-slate-200 rounded-xl px-4 sm:px-5 py-3 sm:py-3.5 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20 transition-all duration-200 shadow-sm">
+                    <input
+                      type="text"
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      placeholder={
+                        currentPhase === 'teach' ? "Ask a question..." :
+                        currentPhase === 'practice' ? "Share your thinking..." :
+                        currentPhase === 'evaluate' ? "Show what you've learned..." :
+                        "Type your message..."
+                      }
+                      className="w-full border-none outline-none bg-transparent text-slate-900 placeholder-slate-400 text-sm sm:text-[15px] leading-relaxed"
+                      aria-label="Your message"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={!input.trim() || sending}
+                  className="px-5 sm:px-6 py-3 sm:py-3.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed transition-all duration-200 text-sm sm:text-base font-semibold flex-shrink-0 shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40 disabled:shadow-none flex items-center justify-center gap-2 min-w-[56px] sm:min-w-[80px]"
+                >
+                  {sending ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span className="hidden sm:inline">Sending...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4" />
+                      <span className="hidden sm:inline">Send</span>
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
 
+            <div ref={messagesEndRef} />
         </div>
       </main>
-
-      {/* Input Area */}
-      {!completed && (
-        <div className="flex-shrink-0 bg-white/98 backdrop-blur-lg border-t border-slate-200/60 px-4 sm:px-6 md:px-8 lg:px-10 py-4 sm:py-5 shadow-[0_-8px_24px_-4px_rgba(0,0,0,0.08)]">
-          <div className="max-w-5xl mx-auto">
-            <form onSubmit={handleSubmit} className="flex items-center gap-3">
-              <div className="flex-1 relative">
-                <div className="absolute inset-0 bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl blur-sm opacity-50"></div>
-                <div className="relative bg-white border-2 border-slate-200 rounded-xl px-4 sm:px-5 py-3 sm:py-3.5 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20 transition-all duration-200 shadow-sm">
-                  <input
-                    type="text"
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    placeholder={
-                      currentPhase === 'teach' ? "Ask a question..." :
-                      currentPhase === 'practice' ? "Share your thinking..." :
-                      currentPhase === 'evaluate' ? "Show what you've learned..." :
-                      "Type your message..."
-                    }
-                    className="w-full border-none outline-none bg-transparent text-slate-900 placeholder-slate-400 text-sm sm:text-[15px] leading-relaxed"
-                    disabled={sending}
-                  />
-                </div>
-              </div>
-              <button
-                type="submit"
-                disabled={!input.trim() || sending}
-                className="px-5 sm:px-6 py-3 sm:py-3.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed transition-all duration-200 text-sm sm:text-base font-semibold flex-shrink-0 shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40 disabled:shadow-none flex items-center justify-center gap-2 min-w-[80px]"
-              >
-                {sending ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span className="hidden sm:inline">Sending...</span>
-                  </>
-                ) : (
-                  <>
-                    <Send className="w-4 h-4" />
-                    <span className="hidden sm:inline">Send</span>
-                  </>
-                )}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
 
       {/* Completion Screen - Only show if not viewing chat history */}
       {completed && understandingScore !== null && !showChatHistory && (

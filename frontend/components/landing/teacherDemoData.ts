@@ -10,15 +10,15 @@ export interface Activity {
   title: string
   topic: string
   about: string
-  level: string
+  level: Level
   plan: string[]
   /** How the strongest student did, and what MathMentor noticed */
   score: number
   feedback: string
 }
 
-export const STYLES = ['Guided', 'Socratic', 'Direct', 'Discovery'] as const
-export type Style = (typeof STYLES)[number]
+export const LEVELS = ['Beginner', 'Intermediate', 'Advanced'] as const
+export type Level = (typeof LEVELS)[number]
 
 export interface Room {
   name: string
@@ -28,8 +28,8 @@ export interface Room {
   /** Instructions and notes for the activity a teacher writes in the demo */
   description: string
   notes: string
-  /** How the tutor would open that activity in each teaching style */
-  openings: Record<Style, string>
+  /** How the tutor would open that activity at each level */
+  openings: Record<Level, string>
 }
 
 // The first activity in each room is the one the teacher writes in the demo
@@ -41,10 +41,9 @@ export const ROOMS: Room[] = [
     description: 'Spin the curve first. Let students guess the volume before using an integral.',
     notes: 'volumes-notes.pdf',
     openings: {
-      Guided: '“Let’s take the first slice together. What shape is it when you look at it face on?”',
-      Socratic: '“You know the volume of a cylinder. Could something you know help with a shape that isn’t one?”',
-      Direct: '“Each slice is a disk with radius y, so its area is πy². Integrate that from 0 to 4.”',
-      Discovery: '“Try 4 slices, then 8, then 40. Write down each total and tell me what you notice.”',
+      Beginner: '“Think of a stack of coins. Each coin is a flat cylinder, and you know how to find its volume. Let’s slice the vase like that.”',
+      Intermediate: '“Cut the vase and every slice is a flat disk with radius √x. What is the area of the disk at x = 4?”',
+      Advanced: '“Each disk has area π(√x)², which is just πx. Set up the integral from 0 to 4 and find the exact volume.”',
     },
     activities: [
       {
@@ -87,10 +86,9 @@ export const ROOMS: Room[] = [
     description: 'Fold a real box first. Let students guess the best cut before using a derivative.',
     notes: 'derivative-notes.pdf',
     openings: {
-      Guided: '“Let’s fold the first box together. If we cut 1 cm from each corner, how wide is the base?”',
-      Socratic: '“A taller box, or a wider one? How could you find out which holds more?”',
-      Direct: '“Write the volume in terms of x, differentiate it, and set the result equal to 0.”',
-      Discovery: '“Try five different cuts and write down each volume. What do you notice?”',
+      Beginner: '“Let’s fold one box together. Cut a 1 cm square from each corner and fold up the sides. How wide is the base now?”',
+      Intermediate: '“Watch the box as the cut grows. Its volume goes up, then comes back down. What is the slope right at the top?”',
+      Advanced: '“Write the volume in terms of x and differentiate it. Where does the derivative change from + to −?”',
     },
     activities: [
       {
