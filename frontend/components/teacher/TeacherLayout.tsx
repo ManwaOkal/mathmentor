@@ -7,6 +7,7 @@ import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth/useAuth'
 import { BookOpen, Plus, ChevronRight, Share2 } from 'lucide-react'
 import Toast from '@/components/Toast'
+import CannotReach from '@/components/CannotReach'
 
 interface TeacherLayoutContextType {
   activeClassroom: Classroom | null
@@ -35,7 +36,7 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
   const [activeSection, setActiveSection] = useState<'activities' | 'analytics' | 'finetuning' | null>(null)
   const [classrooms, setClassrooms] = useState<Classroom[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [newClassroomName, setNewClassroomName] = useState('')
   const [newClassroomDescription, setNewClassroomDescription] = useState('')
@@ -76,11 +77,9 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
   const loadClassrooms = useCallback(async () => {
     try {
       setLoading(true)
-      setError(null)
       
       // Check if user is logged in
       if (!user) {
-        setError('Please log in first.')
         setLoading(false)
         return
       }
@@ -96,7 +95,7 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
       const classroomsList = Array.isArray(data) ? data : []
 
       setClassrooms(classroomsList)
-      setError(null)
+      setLoadFailed(false)
       
       // If we had an active classroom, make sure it still exists
       if (activeClassroom) {
@@ -109,27 +108,9 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
         }
       }
       
-      // If no classrooms, show helpful message
-      if (classroomsList.length === 0) {
-
-      }
     } catch (error) {
-      // Error occurred
-      setClassrooms([])
-      // Show user-friendly error message
-      if (error instanceof Error) {
-        if (error.message.includes('timeout') || error.message.includes('Request timeout')) {
-          setError('Request timed out. Please check if the backend server is running at http://localhost:8000')
-        } else if (error.message.includes('401') || error.message.includes('Authentication') || error.message.includes('Invalid or expired') || error.message.includes('No authentication token')) {
-          setError('Authentication failed. Please log out and log in again.')
-        } else if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
-          setError('Cannot connect to backend server. Make sure it\'s running at http://localhost:8000')
-        } else {
-          setError(`Failed to load classrooms: ${error.message}`)
-        }
-      } else {
-        setError('Failed to load classrooms. Please try again.')
-      }
+      // Keep any classrooms already on screen
+      setLoadFailed(true)
     } finally {
       setLoading(false)
     }
@@ -336,6 +317,8 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
                           </div>
                         ))}
                       </div>
+                    ) : loadFailed && classrooms.length === 0 ? (
+                      <CannotReach what="classrooms" onRetry={loadClassrooms} />
                     ) : classrooms.length === 0 ? (
                       <div className="text-center py-12 sm:py-20 border border-slate-200 rounded-xl bg-white px-4">
                         <div className="w-16 h-16 sm:w-24 sm:h-24 mx-auto mb-4 sm:mb-6 bg-slate-100 rounded-2xl flex items-center justify-center">

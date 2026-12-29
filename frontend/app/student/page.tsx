@@ -10,6 +10,7 @@ import { UserRole } from '@/lib/auth/types'
 import Navbar from '@/components/Navbar'
 import Auth from '@/components/Auth'
 import HomeButton from '@/components/HomeButton'
+import CannotReach from '@/components/CannotReach'
 import { 
   ArrowLeft,
   BookOpen,
@@ -35,10 +36,12 @@ function StudentPageContent() {
   const activityId = searchParams?.get('activityId') || null
   const [classrooms, setClassrooms] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [showJoin, setShowJoin] = useState(false)
   const [selectedClassroomId, setSelectedClassroomId] = useState<string | null>(null)
   const [activities, setActivities] = useState<any[]>([])
   const [loadingActivities, setLoadingActivities] = useState(false)
+  const [activitiesFailed, setActivitiesFailed] = useState(false)
   const [expandedActivities, setExpandedActivities] = useState<Set<string>>(new Set())
   const isLoadingRef = useRef(false)
   
@@ -75,9 +78,10 @@ function StudentPageContent() {
       const classroomsList = Array.isArray(data) ? data : []
       
       setClassrooms(classroomsList)
+      setLoadFailed(false)
     } catch (error) {
-      // Error loading classrooms
-      setClassrooms([])
+      // Keep any classrooms already on screen
+      setLoadFailed(true)
     } finally {
       setLoading(false)
       isLoadingRef.current = false
@@ -101,6 +105,7 @@ function StudentPageContent() {
         if (age < CACHE_DURATION) {
           // Use cached data
           setActivities(cached.data)
+          setActivitiesFailed(false)
           return
         }
       }
@@ -122,6 +127,7 @@ function StudentPageContent() {
       })
       
       setActivities(activitiesList)
+      setActivitiesFailed(false)
       
       // Mark as synced
       if (needsSync) {
@@ -137,6 +143,7 @@ function StudentPageContent() {
       } else {
         setActivities([])
       }
+      setActivitiesFailed(!cached)
     } finally {
       setLoadingActivities(false)
     }
@@ -202,6 +209,7 @@ function StudentPageContent() {
         if (age < CACHE_DURATION) {
           // Use cached data immediately
           setActivities(cached.data)
+          setActivitiesFailed(false)
           // Still sync in background if needed
           const needsSync = !syncedClassrooms.current.has(selectedClassroomId)
           if (needsSync) {
@@ -373,11 +381,15 @@ function StudentPageContent() {
                   <div className="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
                   Activities
                 </h2>
-                <div className="px-2.5 py-1 bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200/60 rounded-lg">
-                  <span className="text-xs sm:text-sm font-bold text-blue-700">{activities.length}</span>
-                </div>
+                {!activitiesFailed && (
+                  <div className="px-2.5 py-1 bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200/60 rounded-lg">
+                    <span className="text-xs sm:text-sm font-bold text-blue-700">{activities.length}</span>
+                  </div>
+                )}
               </div>
-              <p className="text-xs text-slate-600 font-medium">{activities.length === 1 ? 'activity assigned' : 'activities assigned'}</p>
+              {!activitiesFailed && (
+                <p className="text-xs text-slate-600 font-medium">{activities.length === 1 ? 'activity assigned' : 'activities assigned'}</p>
+              )}
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 scrollbar-thin scrollbar-thumb-slate-300/50 scrollbar-track-transparent">
@@ -385,6 +397,8 @@ function StudentPageContent() {
                 <div className="flex items-center justify-center py-8">
                   <div className="w-8 h-8 border-2 border-slate-300 border-t-slate-900 rounded-full animate-spin"></div>
                 </div>
+              ) : activitiesFailed && selectedClassroomId ? (
+                <CannotReach what="activities" onRetry={() => loadActivities(selectedClassroomId, true)} />
               ) : activities.length === 0 ? (
                 <div className="text-center py-12 text-slate-500">
                   <div className="w-20 h-20 mx-auto mb-4 bg-gradient-to-br from-slate-100 to-slate-200 rounded-2xl flex items-center justify-center shadow-inner border border-slate-200/50">
@@ -563,12 +577,14 @@ function StudentPageContent() {
                       <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 mb-2 tracking-tight">
                         {classroomName}
                       </h1>
-                      <p className="text-slate-500 text-sm sm:text-base">
-                        Select an activity from the sidebar to get started
-                      </p>
+                      {!activitiesFailed && (
+                        <p className="text-slate-500 text-sm sm:text-base">
+                          Select an activity from the sidebar to get started
+                        </p>
+                      )}
                     </div>
 
-                    {activities.length === 0 && !loadingActivities && (
+                    {activities.length === 0 && !loadingActivities && !activitiesFailed && (
                       <div className="text-center py-8 sm:py-12">
                         <BookOpen className="w-12 h-12 sm:w-16 sm:h-16 mx-auto mb-4 text-slate-300" />
                         <h3 className="text-base sm:text-lg font-semibold text-slate-700 mb-1">No activities yet</h3>
@@ -642,6 +658,8 @@ function StudentPageContent() {
                       </div>
                     ))}
                   </div>
+                ) : loadFailed && classrooms.length === 0 ? (
+                  <CannotReach what="classrooms" onRetry={loadClassrooms} />
                 ) : classrooms.length === 0 ? (
                   <div className="text-center py-12 sm:py-20 border border-slate-200 rounded-xl bg-white px-4">
                     <div className="w-16 h-16 sm:w-24 sm:h-24 mx-auto mb-4 sm:mb-6 bg-slate-100 rounded-2xl flex items-center justify-center">
