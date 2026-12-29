@@ -14,6 +14,7 @@ from rag_engine.generator import ResponseGenerator
 from rag_engine.prompts import format_conversational_tutor_prompt
 from rag_engine.document_prompts import format_document_specific_tutor_prompt
 from rag_engine.finetuned_prompts import format_activity_specific_finetuned_prompt
+from tutoring.lesson import clamp_step, draft_plan, lesson_instructions, read_plan, split_reply
 from utils.latex_fixer import fix_latex_formatting
 
 router = APIRouter(prefix="/api/student", tags=["student"])
@@ -55,6 +56,7 @@ class PhaseResponseRequest(BaseModel):
     student_input: str
     current_phase: str  # "introduction", "teach", "practice", "evaluate"
     conversation_history: List[Dict[str, str]]
+    current_step: Optional[int] = None  # Index of the lesson plan step the student is on
 
 class AssessUnderstandingRequest(BaseModel):
     activity_id: str
@@ -1300,6 +1302,53 @@ Feedback:"""
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+@router.get("/activities/{activity_id}/lesson-plan")
+async def get_lesson_plan(
+    activity_id: str,
+    user: dict = Depends(get_current_student)
+):
+    """
+    Get the plan for a lesson. Lessons made before plans existed get one drafted
+    from the teacher's instructions the first time a student opens them.
+    """
+    try:
+        supabase = get_supabase_client()
+        
+        # Verify student has access to activity
+        student_activity_result = supabase.table('student_activities').select('student_activity_id').eq('activity_id', activity_id).eq('student_id', user['id']).single().execute()
+        if not student_activity_result.data:
+            raise HTTPException(status_code=404, detail="Activity not found")
+        
+        def load_activity() -> dict:
+            result = supabase.table('learning_activities').select('*').eq('activity_id', activity_id).single().execute()
+            if not result.data:
+                raise HTTPException(status_code=404, detail="Activity not found")
+            return result.data
+        
+        activity = load_activity()
+        plan = read_plan(activity.get('settings')) or read_plan(activity.get('metadata'))
+        if plan or activity.get('activity_type') != 'conversational':
+            return {"lesson_plan": plan}
+        
+        settings = activity.get('settings') if isinstance(activity.get('settings'), dict) else {}
+        topic = settings.get('topic') or activity.get('title') or 'this topic'
+        plan = draft_plan(ResponseGenerator(), topic, activity.get('description'), activity.get('difficulty') or 'intermediate')
+        if not plan:
+            return {"lesson_plan": None}
+        
+        # Drafting takes a moment, so keep any plan that was saved in the meantime
+        latest = load_activity().get('settings')
+        saved = read_plan(latest)
+        if saved:
+            return {"lesson_plan": saved}
+        latest = latest if isinstance(latest, dict) else {}
+        supabase.table('learning_activities').update({'settings': {**latest, 'lesson_plan': plan}}).eq('activity_id', activity_id).execute()
+        return {"lesson_plan": plan}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 @router.get("/activities/{activity_id}/introduction")
 async def get_activity_introduction(
     activity_id: str,
@@ -1419,7 +1468,7 @@ async def get_activity_introduction(
         teaching_explanation = teaching_style_explanations.get(teaching_style.lower() if isinstance(teaching_style, str) else 'guided', teaching_style_explanations['guided'])
         
         # Format introduction without teaching style explanation - make activity title stand out
-        introduction = f"Hi {student_first_name}! I'm MathMentor, your math tutor. Today we'll be working on **{activity_title}**. This will help you practice {learning_objective_summary}. Take your time, try things out, and don't worry about getting everything right the first time - this activity is here to help you learn! When you're ready, let's begin!"
+        introduction = f"Hi {student_first_name}! I'm MathMentor, your math tutor. Today we'll be working on **{activity_title}**, a lesson your teacher prepared for you. This will help you practice {learning_objective_summary}. Take your time, try things out, and don't worry about getting everything right the first time - this activity is here to help you learn! When you're ready, let's begin!"
         
         return {"introduction": introduction}
     except HTTPException:
@@ -1663,13 +1712,23 @@ Student: "{request.student_input}"
 
 Response:"""
         
+        # Ask the tutor to follow the lesson plan, and to add graphs and answer choices.
+        # Pages opened before these existed send no step, and could not show them.
+        lesson_plan = None
+        current_step = 0
+        if request.current_step is not None:
+            lesson_plan = read_plan(settings) or read_plan(metadata)
+            current_step = clamp_step(request.current_step, lesson_plan)
+            prompt += lesson_instructions(lesson_plan, current_step)
+        
         # Generate response
         generator = ResponseGenerator()
         response = generator.generate_response(
             prompt=prompt,
             temperature=0.7,
-            max_tokens=500  # Reduced for faster response times
+            max_tokens=700  # Room for a short reply and the lesson block
         )
+        response, lesson = split_reply(response, lesson_plan, current_step)
         
         # Determine next phase based on conversation length and phase
         next_phase = request.current_phase
@@ -1688,7 +1747,8 @@ Response:"""
         return {
             "response": response,
             "next_phase": next_phase,
-            "current_phase": request.current_phase
+            "current_phase": request.current_phase,
+            **lesson
         }
     except HTTPException:
         raise

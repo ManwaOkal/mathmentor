@@ -5,6 +5,7 @@ import { X, Loader2 } from 'lucide-react'
 import { LearningActivity } from '@/lib/auth/types'
 import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth/useAuth'
+import { MAX_PLAN_STEPS, toPlanSteps } from '@/lib/lesson'
 
 interface EditActivityModalProps {
   isOpen: boolean
@@ -24,12 +25,17 @@ export default function EditActivityModal({
   const [description, setDescription] = useState('')
   const [difficulty, setDifficulty] = useState<'beginner' | 'intermediate' | 'advanced'>('intermediate')
   const [teachingStyle, setTeachingStyle] = useState<'socratic' | 'direct' | 'guided' | 'discovery' | 'teacher'>('guided')
+  const [lessonPlan, setLessonPlan] = useState('')
   const [saving, setSaving] = useState(false)
+
+  const savedPlan = activity?.settings?.lesson_plan
+  const savedPlanText = (savedPlan?.steps || []).join('\n')
 
   useEffect(() => {
     if (activity) {
       setTitle(activity.title || '')
       setDescription(activity.description || '')
+      setLessonPlan((activity.settings?.lesson_plan?.steps || []).join('\n'))
       setDifficulty(activity.difficulty as 'beginner' | 'intermediate' | 'advanced' || 'intermediate')
       // Get teaching style from settings or metadata
       const settings = activity.settings || {}
@@ -68,7 +74,11 @@ export default function EditActivityModal({
         difficulty: difficulty,
         settings: {
           ...existingSettings,
-          teaching_style: teachingStyle
+          teaching_style: teachingStyle,
+          // Changing a drafted plan makes it the teacher's own
+          lesson_plan: lessonPlan.trim() === savedPlanText
+            ? savedPlan
+            : { steps: toPlanSteps(lessonPlan), author: 'teacher' }
         }
       }
       
@@ -157,6 +167,28 @@ export default function EditActivityModal({
             />
           </div>
 
+          {/* Lesson plan */}
+          {activity.activity_type === 'conversational' && (
+            <div>
+              <label htmlFor="edit-lesson-plan" className="block text-sm font-medium text-slate-700 mb-1.5">
+                Lesson plan <span className="text-slate-400 text-xs font-normal">(one step per line, up to {MAX_PLAN_STEPS})</span>
+              </label>
+              <textarea
+                id="edit-lesson-plan"
+                value={lessonPlan}
+                onChange={(e) => setLessonPlan(e.target.value)}
+                rows={5}
+                maxLength={600}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent resize-none"
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                {savedPlan?.author === 'mathmentor'
+                  ? 'MathMentor drafted this from your description. Change anything you like.'
+                  : 'Students see these beside the chat. Leave it empty and MathMentor drafts them from your description.'}
+              </p>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {/* Difficulty */}
             <div>
@@ -196,6 +228,9 @@ export default function EditActivityModal({
 
         {/* Actions */}
         <div className="flex items-center justify-end gap-3 p-6 border-t border-slate-200">
+          <p className="flex-1 text-xs text-slate-500">
+            Saving clears students’ scores for this activity, so they can do it again.
+          </p>
           <button
             onClick={onClose}
             disabled={saving}

@@ -7,7 +7,12 @@ import { api } from '@/lib/api'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth/useAuth'
+import type { LessonExtras, LessonPlan } from '@/lib/lesson'
+import { revealTime } from '@/lib/rehypeRevealWords'
 import Navbar from '../Navbar'
+import Exponents from './Exponents'
+import FunctionGraph from './FunctionGraph'
+import { LessonPlanBar, LessonPlanPanel } from './LessonPlanPanel'
 
 // Lazy load markdown renderer
 const MarkdownRenderer = dynamic(() => import('../MarkdownRenderer'), {
@@ -26,7 +31,36 @@ interface Message {
   content: string
   timestamp: Date
   id: string
+  extras?: LessonExtras
+  /** Just arrived, so it fades in. Restored messages do not. */
+  isNew?: boolean
 }
+
+/** Messages as they are saved. The extras are saved as text, since the backend only stores strings. */
+const toSavedHistory = (messages: Message[]) =>
+  messages.map(({ role, content, extras }) => ({
+    role,
+    content,
+    ...(extras && { extras: JSON.stringify(extras) })
+  }))
+
+const readExtras = (saved: unknown): LessonExtras | undefined => {
+  if (typeof saved !== 'string') return undefined
+  try {
+    return JSON.parse(saved) ?? undefined
+  } catch {
+    return undefined
+  }
+}
+
+const fromSavedHistory = (history: any[]): Message[] =>
+  history.map((message, index) => ({
+    role: message.role,
+    content: message.content,
+    timestamp: new Date(),
+    id: `loaded_${index}`,
+    extras: readExtras(message.extras)
+  }))
 
 type LearningPhase = 'introduction' | 'teach' | 'practice' | 'evaluate' | 'complete'
 
@@ -52,6 +86,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
   const [understandingScore, setUnderstandingScore] = useState<number | null>(null)
   const [assessmentFeedback, setAssessmentFeedback] = useState<string | null>(null)
   const [isCompleting, setIsCompleting] = useState(false)
+  const [lessonPlan, setLessonPlan] = useState<LessonPlan | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
@@ -59,9 +94,14 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
   const sessionToken = useMemo(() => session?.access_token || null, [session?.access_token])
 
   // Helper: Convert messages to conversation history format
-  const getConversationHistory = useCallback((msgs: Message[] = messages) => {
-    return msgs.map(m => ({ role: m.role, content: m.content }))
-  }, [messages])
+  const getConversationHistory = useCallback(() => toSavedHistory(messages), [messages])
+
+  // The step and graph the lesson has reached. Both live in the messages, so they survive a reload.
+  const lessonStep = useMemo(() => {
+    const reached = messages.reduce((step, message) => Math.max(step, message.extras?.lesson_step ?? 0), 0)
+    return lessonPlan ? Math.min(reached, lessonPlan.steps.length) : reached
+  }, [messages, lessonPlan])
+  const latestGraph = useMemo(() => [...messages].reverse().find(message => message.extras?.graph), [messages])
 
   // Helper: Check if user messages contain mathematical work
   const hasMathematicalWork = useCallback((userMessages: string[]) => {
@@ -130,14 +170,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
           setCurrentPhase('complete')
           // Load conversation history if available
           if (data.student_activity.metadata?.conversation_history) {
-            const history = data.student_activity.metadata.conversation_history
-            const loadedMessages: Message[] = history.map((msg: any, idx: number) => ({
-              role: msg.role,
-              content: msg.content,
-              timestamp: new Date(),
-              id: `loaded_${idx}`
-            }))
-            setMessages(loadedMessages)
+            setMessages(fromSavedHistory(data.student_activity.metadata.conversation_history))
           }
           // Load understanding score if available
           if (data.student_activity.score !== null && data.student_activity.score !== undefined) {
@@ -159,13 +192,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
             data.student_activity.metadata.conversation_history.length > 0) {
           // Restore saved conversation
           const history = data.student_activity.metadata.conversation_history
-          const loadedMessages: Message[] = history.map((msg: any, idx: number) => ({
-            role: msg.role,
-            content: msg.content,
-            timestamp: new Date(),
-            id: `loaded_${idx}`
-          }))
-          setMessages(loadedMessages)
+          setMessages(fromSavedHistory(history))
           
           // Determine current phase based on conversation length
           // This is a simple heuristic - you might want to make it smarter
@@ -247,6 +274,17 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
     }
   }, [activityId, sessionToken])
 
+  // Loaded on its own, because drafting a plan for an older activity takes a moment.
+  // The lesson works without it.
+  useEffect(() => {
+    if (!sessionToken) return
+    let current = true
+    api.getLessonPlan(activityId, sessionToken)
+      .then(plan => { if (current) setLessonPlan(plan) })
+      .catch(() => {})
+    return () => { current = false }
+  }, [activityId, sessionToken])
+
   const loadActivityRef = useRef<string | null>(null)
   
   useEffect(() => {
@@ -267,7 +305,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
 
   useEffect(() => {
     scrollToBottom()
-  }, [messages, sending, scrollToBottom])
+  }, [messages, sending, loading, scrollToBottom])
 
   useEffect(() => {
     if (inputRef.current) {
@@ -276,65 +314,48 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
     }
   }, [input])
 
-  // Auto-save conversation periodically and on unmount
+  // Auto-save periodically, when the page is hidden, and when leaving. The messages come from
+  // a ref so that a new message does not rerun this and save the previous version on top of it.
+  const latestMessages = useRef(messages)
   useEffect(() => {
-    if (!activity || !activity.student_activity_id || completed || !sessionToken) {
-      return
-    }
+    latestMessages.current = messages
+  }, [messages])
 
-    // Save conversation every 30 seconds if there are messages
-    const autoSaveInterval = setInterval(() => {
-      if (messages.length > 0) {
-        const conversationHistory = getConversationHistory()
-        if (conversationHistory.length > 0) {
-          api.saveConversation(activity.student_activity_id, conversationHistory, sessionToken).catch((error) => {
-            // Error occurred
-          })
-        }
-      }
-    }, 30000) // Save every 30 seconds
+  const studentActivityId = activity?.student_activity_id
+  useEffect(() => {
+    if (!studentActivityId || completed || !sessionToken) return
 
-    // Save when page becomes hidden (user switches tabs or minimizes)
-    const handleVisibilityChange = () => {
-      if (document.hidden && messages.length > 0) {
-        const conversationHistory = getConversationHistory()
-        if (conversationHistory.length > 0) {
-          api.saveConversation(activity.student_activity_id, conversationHistory, sessionToken).catch((error) => {
-            // Error occurred
-          })
-        }
+    const save = () => {
+      if (latestMessages.current.length > 0) {
+        api.saveConversation(studentActivityId, toSavedHistory(latestMessages.current), sessionToken).catch(() => {})
       }
     }
+    const saveWhenHidden = () => {
+      if (document.hidden) save()
+    }
 
-    document.addEventListener('visibilitychange', handleVisibilityChange)
-
-    // Cleanup: save conversation when navigating away
+    const autoSaveInterval = setInterval(save, 30000)
+    document.addEventListener('visibilitychange', saveWhenHidden)
     return () => {
       clearInterval(autoSaveInterval)
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
-      
-      // Final save on unmount
-      if (messages.length > 0) {
-        const conversationHistory = getConversationHistory()
-        if (conversationHistory.length > 0) {
-          api.saveConversation(activity.student_activity_id, conversationHistory, sessionToken).catch((error) => {
-            // Error occurred
-          })
-        }
-      }
+      document.removeEventListener('visibilitychange', saveWhenHidden)
+      save()
     }
-  }, [activity, messages, completed, sessionToken, getConversationHistory])
+  }, [studentActivityId, completed, sessionToken])
 
   const generateWelcomeMessage = () => {
     return `Hi! My name is MathMentor, your math tutor. I'm here to help you master mathematical concepts through conversation. Let's begin!`
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!input.trim() || sending || completed || activity?.status === 'completed') return
-
-    const trimmedInput = input.trim()
+    if (!input.trim() || sending) return
     setInput('')
+    sendMessage(input.trim())
+  }
+
+  const sendMessage = async (trimmedInput: string) => {
+    if (sending || completed || activity?.status === 'completed') return
     setSending(true)
 
     const userMessage: Message = {
@@ -343,16 +364,16 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
       timestamp: new Date(),
       id: `user_${Date.now()}`
     }
+    const messagesSoFar = [...messages, userMessage]
     setMessages(prev => [...prev, userMessage])
 
     try {
-      const conversationHistory = [...getConversationHistory(), { role: 'user' as const, content: trimmedInput }]
-
       // Get phase-based response
       const phaseResponse = await api.getPhaseResponse(activity!.activity_id, {
         student_input: trimmedInput,
         current_phase: currentPhase,
-        conversation_history: conversationHistory
+        conversation_history: messagesSoFar.map(({ role, content }) => ({ role, content })),
+        current_step: lessonStep
       }, sessionToken || undefined)
 
       // Set sending to false BEFORE adding the message to prevent double rendering
@@ -362,7 +383,13 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
         role: 'assistant',
         content: phaseResponse.response || 'Thanks for your response!',
         timestamp: new Date(),
-        id: `ai_${Date.now()}`
+        id: `ai_${Date.now()}`,
+        extras: {
+          lesson_step: phaseResponse.lesson_step,
+          graph: phaseResponse.graph,
+          choices: phaseResponse.choices
+        },
+        isNew: true
       }
       setMessages(prev => [...prev, aiMessage])
 
@@ -374,11 +401,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
 
       // Save conversation including the AI response
       try {
-        const fullConversationHistory = [
-          ...conversationHistory,
-          { role: 'assistant', content: phaseResponse.response || 'Thanks for your response!' }
-        ]
-        await api.saveConversation(activity!.student_activity_id, fullConversationHistory, sessionToken || undefined)
+        await api.saveConversation(activity!.student_activity_id, toSavedHistory([...messagesSoFar, aiMessage]), sessionToken || undefined)
       } catch (error) {
         // Error occurred
       }
@@ -529,10 +552,15 @@ You've shown excellent mathematical thinking throughout this activity. Keep up t
     )
   }
 
+  const showSidePanel = Boolean(lessonPlan || latestGraph)
+  const lastChoices = messages[messages.length - 1]?.extras?.choices
+  const choices = !completed && !sending && Array.isArray(lastChoices) ? lastChoices : null
+
   return (
-    <div className="min-h-screen bg-gradient-to-b from-white via-slate-50/30 to-white flex flex-col">
+    <div className="h-[100dvh] bg-gradient-to-b from-white via-slate-50/30 to-white flex flex-col">
       {/* Navigation Bar - matching student landing page */}
       <Navbar
+        className="flex-shrink-0"
         leftContent={
           <button
             onClick={() => router.push('/student')}
@@ -623,11 +651,19 @@ You've shown excellent mathematical thinking throughout this activity. Keep up t
         }
       />
 
+      {/* Lesson plan, on phones and tablets */}
+      {lessonPlan && (
+        <div className="flex-shrink-0 max-h-[50%] overflow-y-auto lg:hidden">
+          <LessonPlanBar plan={lessonPlan} step={lessonStep} />
+        </div>
+      )}
+
       {/* Chat Container */}
-      <main className="flex-1 overflow-hidden bg-gradient-to-b from-white to-slate-50/50">
-        <div className="max-w-6xl mx-auto h-full flex flex-col px-3 sm:px-4 md:px-6 lg:px-8 overflow-x-hidden">
+      <main className="flex-1 min-h-0 overflow-hidden bg-gradient-to-b from-white to-slate-50/50">
+        <div className={`mx-auto h-full ${showSidePanel ? 'max-w-7xl lg:grid lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_21rem]' : 'max-w-6xl'}`}>
+        <div className="h-full min-w-0 flex flex-col px-3 sm:px-4 md:px-6 lg:px-8 overflow-x-hidden">
           {/* Messages Container */}
-          <div className="flex-1 overflow-y-auto overflow-x-hidden py-6 sm:py-8 md:py-10 space-y-4 sm:space-y-5 pb-24 sm:pb-28 scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden py-6 sm:py-8 md:py-10 space-y-4 sm:space-y-5 scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent">
             {messages.map((message, index) => {
               const isUser = message.role === 'user'
               const showAvatar = index === 0 || messages[index - 1]?.role !== message.role
@@ -660,9 +696,33 @@ You've shown excellent mathematical thinking throughout this activity. Keep up t
                         )}
                         <div className="bg-white rounded-2xl rounded-tl-sm px-4 sm:px-5 py-4 sm:py-5 shadow-md border border-slate-200 min-w-0 overflow-hidden">
                           <div className="prose prose-sm max-w-none prose-headings:mt-0 prose-headings:mb-3 prose-headings:text-slate-900 prose-headings:font-semibold prose-headings:tracking-tight prose-p:my-2 prose-p:leading-relaxed prose-p:text-slate-700 prose-p:text-[15px] sm:prose-p:text-base prose-ul:my-3 prose-li:my-1.5 prose-li:text-slate-700 prose-li:leading-relaxed prose-strong:text-slate-900 prose-strong:font-semibold prose-code:text-slate-900 prose-code:bg-slate-100 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-sm prose-code:font-mono prose-pre:bg-slate-50 prose-pre:border prose-pre:border-slate-200 prose-pre:rounded-lg prose-pre:my-3 min-w-0 break-words">
-                            <MarkdownRenderer content={message.content} />
+                            <MarkdownRenderer content={message.content} reveal={message.isNew} />
                           </div>
+                          {message.extras?.graph && (
+                            <div className={`mt-3 max-w-sm ${showSidePanel && !completed ? 'lg:hidden' : ''}`}>
+                              <FunctionGraph graph={message.extras.graph} />
+                            </div>
+                          )}
                         </div>
+                        {choices && index === messages.length - 1 && (
+                          <div
+                            className="demo-rise mt-3 flex flex-wrap gap-2"
+                            style={{ animationDelay: message.isNew ? `${revealTime(message.content)}ms` : undefined }}
+                            role="group"
+                            aria-label="Quick answers"
+                          >
+                            {choices.map(choice => (
+                              <button
+                                key={choice}
+                                type="button"
+                                onClick={() => sendMessage(choice)}
+                                className="min-h-[44px] rounded-xl border border-blue-200 bg-white px-4 py-2 text-[15px] font-medium text-blue-800 shadow-sm transition-colors hover:border-blue-400 hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                              >
+                                <Exponents text={choice} />
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -697,11 +757,24 @@ You've shown excellent mathematical thinking throughout this activity. Keep up t
             <div ref={messagesEndRef} />
           </div>
         </div>
+
+        {/* Lesson plan and graph, on wide screens */}
+        {showSidePanel && (
+          <aside className="hidden lg:block overflow-y-auto py-10 pr-8 space-y-4">
+            {lessonPlan && <LessonPlanPanel plan={lessonPlan} step={lessonStep} />}
+            {!completed && latestGraph?.extras?.graph && (
+              <div className="rounded-xl border border-slate-200 bg-white p-3">
+                <FunctionGraph key={latestGraph.id} graph={latestGraph.extras.graph} />
+              </div>
+            )}
+          </aside>
+        )}
+        </div>
       </main>
 
       {/* Input Area */}
       {!completed && (
-        <div className="sticky bottom-0 bg-white/98 backdrop-blur-lg border-t border-slate-200/60 px-4 sm:px-6 md:px-8 lg:px-10 py-4 sm:py-5 shadow-[0_-8px_24px_-4px_rgba(0,0,0,0.08)]">
+        <div className="flex-shrink-0 bg-white/98 backdrop-blur-lg border-t border-slate-200/60 px-4 sm:px-6 md:px-8 lg:px-10 py-4 sm:py-5 shadow-[0_-8px_24px_-4px_rgba(0,0,0,0.08)]">
           <div className="max-w-5xl mx-auto">
             <form onSubmit={handleSubmit} className="flex items-center gap-3">
               <div className="flex-1 relative">

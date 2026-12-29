@@ -2,6 +2,8 @@
  * API client for MathMentor backend with caching and performance optimizations
  */
 
+import type { LessonExtras, LessonPlan } from './lesson'
+
 const DEFAULT_LOCAL_API_URL = 'http://localhost:8000'
 const DEFAULT_PRODUCTION_API_URL = 'https://mathmentor-api.onrender.com'
 
@@ -791,6 +793,7 @@ class ApiClient {
     classroom_id?: string
     knowledge_source_mode?: 'TEACHER_DOCS' | 'GENERAL'
     document_ids?: string[]
+    lesson_plan_steps?: string[]
     },
     sessionToken?: string
   ): Promise<{ 
@@ -1263,11 +1266,23 @@ class ApiClient {
     return result.introduction
   }
 
+  async getLessonPlan(activityId: string, sessionToken?: string): Promise<LessonPlan | null> {
+    const token = sessionToken || await this.getAuthToken()
+    const response = await fetch(`${this.baseUrl}/api/student/activities/${activityId}/lesson-plan`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    })
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`)
+    }
+    return (await response.json()).lesson_plan ?? null
+  }
+
   async getPhaseResponse(activityId: string, data: {
     student_input: string
     current_phase: string
     conversation_history: Array<{ role: string; content: string }>
-  }, sessionToken?: string): Promise<{ response: string; next_phase: string; current_phase: string }> {
+    current_step?: number
+  }, sessionToken?: string): Promise<{ response: string; next_phase: string; current_phase: string } & LessonExtras> {
     const token = sessionToken || await this.getAuthToken()
     if (!token) {
       throw new Error('No authentication token available. Please log in again.')
@@ -1345,7 +1360,7 @@ class ApiClient {
 
   async saveConversation(
     studentActivityId: string,
-    conversationHistory: Array<{ role: string; content: string }>,
+    conversationHistory: Array<{ role: string; content: string; extras?: string }>,
     sessionToken?: string
   ): Promise<any> {
     const token = sessionToken || await this.getAuthToken()

@@ -5,10 +5,13 @@ import ReactMarkdown from 'react-markdown'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
+import { rehypeRevealWords } from '@/lib/rehypeRevealWords'
 
 interface MarkdownRendererProps {
   content: string
   className?: string
+  /** Fade the text in word by word when it first appears */
+  reveal?: boolean
 }
 
 /**
@@ -159,7 +162,7 @@ function cleanContent(content: string): string {
 }
 
 const MarkdownRenderer: React.FC<MarkdownRendererProps> = React.memo(
-  ({ content, className = '' }) => {
+  ({ content, className = '', reveal = false }) => {
     const processedContent = useMemo(() => {
       const cleaned = cleanContent(content)
       return preprocessLatex(cleaned)
@@ -446,12 +449,14 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = React.memo(
           .prose .katex {
             max-width: 100%;
             overflow-x: auto;
+            overflow-y: hidden;
             display: inline-block;
           }
           
           .prose .katex > .katex-html {
             max-width: 100%;
             overflow-x: auto;
+            overflow-y: hidden;
           }
           
           .prose .katex-display::before {
@@ -520,7 +525,7 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = React.memo(
             border-radius: 0.375rem;
             font-size: 1.08em;
             font-weight: 500;
-            vertical-align: baseline;
+            vertical-align: middle;
             transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
             box-shadow: 
               0 1px 2px 0 rgba(0, 0, 0, 0.05),
@@ -611,7 +616,7 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = React.memo(
         
       <ReactMarkdown
         remarkPlugins={[remarkMath]}
-        rehypePlugins={[rehypeKatex]}
+        rehypePlugins={reveal ? [rehypeKatex, rehypeRevealWords] : [rehypeKatex]}
         components={{
           code({ node, inline, className, children, ...props }: any) {
             const match = /language-(\w+)/.exec(className || '')

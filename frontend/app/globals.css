@@ -295,7 +295,7 @@ h1, h2, h3, h4, h5, h6 {
   animation: shine 8s infinite;
 }
 
-/* Product demos on the landing, For Teachers and For Students pages */
+/* Product demos on the landing, For Teachers and For Students pages, and the student chat */
 @keyframes demo-word {
   from {
     opacity: 0;
@@ -342,6 +342,11 @@ h1, h2, h3, h4, h5, h6 {
   animation: demo-word 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
+/* Stays inline, so punctuation never wraps away from the word or formula before it */
+.chat-word {
+  animation: demo-word 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
 .demo-rise {
   animation: demo-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
@@ -361,6 +366,7 @@ h1, h2, h3, h4, h5, h6 {
 
 @media (prefers-reduced-motion: reduce) {
   .demo-word,
+  .chat-word,
   .demo-rise,
   .demo-send,
   .demo-dot,

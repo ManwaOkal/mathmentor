@@ -4,6 +4,7 @@ import { useState, useCallback, useRef, useEffect } from 'react'
 import { BookOpen, X, CheckCircle, AlertCircle, Brain, Upload, FileText, Trash2, Info, AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth/useAuth'
+import { MAX_PLAN_STEPS, toPlanSteps } from '@/lib/lesson'
 
 interface PromptActivityCreationProps {
   classroomId: string
@@ -41,6 +42,7 @@ export default function PromptActivityCreation({
   const totalSteps = 2
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [lessonPlan, setLessonPlan] = useState('')
   const [topic, setTopic] = useState('')
   const [difficulty, setDifficulty] = useState<'beginner' | 'intermediate' | 'advanced'>('intermediate')
   const [teachingStyle, setTeachingStyle] = useState<TeachingStyle>('guided')
@@ -327,7 +329,8 @@ export default function PromptActivityCreation({
         estimated_time_minutes: 15,
         classroom_id: classroomId,
         knowledge_source_mode: knowledgeSourceMode,
-        document_ids: readyDocIds
+        document_ids: readyDocIds,
+        lesson_plan_steps: toPlanSteps(lessonPlan)
       }, sessionToken)
 
       setProcessingStatus({
@@ -354,6 +357,7 @@ export default function PromptActivityCreation({
     setTimeout(() => {
       setTitle('')
       setDescription('')
+      setLessonPlan('')
       setTopic('')
       setDifficulty('intermediate')
       setTeachingStyle('guided')
@@ -577,6 +581,26 @@ export default function PromptActivityCreation({
             disabled={processingStatus.status === 'processing'}
           />
                 <p className="mt-1 text-xs text-gray-500">{description.length}/1000 characters</p>
+              </div>
+
+              <div>
+                <label htmlFor="lesson-plan" className="block text-xs font-semibold text-gray-900 mb-1.5">
+                  Lesson plan <span className="font-normal text-gray-500">(optional)</span>
+                </label>
+                <textarea
+                  id="lesson-plan"
+                  value={lessonPlan}
+                  onChange={(e) => setLessonPlan(e.target.value)}
+                  placeholder={'Estimate the area with strips\nMake the strips thinner\nIntegrate to get it exactly'}
+                  rows={4}
+                  maxLength={600}
+                  className="w-full px-3 py-2 border-2 border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-400 focus:border-gray-400 text-sm text-gray-900 placeholder:text-gray-400 resize-none bg-white transition-all duration-200 hover:border-gray-300"
+                  disabled={processingStatus.status === 'processing'}
+                />
+                <p className="mt-1 text-xs text-gray-500">
+                  One step per line, up to {MAX_PLAN_STEPS}. Students see these beside the chat, and MathMentor teaches them in order.
+                  Leave it empty and MathMentor drafts them from your description.
+                </p>
               </div>
             </div>
 

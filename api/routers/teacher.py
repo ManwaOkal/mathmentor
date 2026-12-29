@@ -15,6 +15,7 @@ from lib.storage import get_storage
 from rag_engine.generator import ResponseGenerator
 from rag_engine.prompts import format_document_question_generator, format_prompt_question_generator
 from data_processing.smart_document_processor import SmartDocumentProcessor, DocumentBasedActivityGenerator
+from tutoring.lesson import draft_plan, make_plan, read_plan
 import json
 import re
 
@@ -97,6 +98,7 @@ class CreateConversationalActivityRequest(BaseModel):
     classroom_id: Optional[str] = None
     knowledge_source_mode: Optional[str] = "GENERAL"  # TEACHER_DOCS or GENERAL
     document_ids: Optional[List[str]] = None  # List of document IDs to link to activity
+    lesson_plan_steps: Optional[List[str]] = None  # The teacher's own plan; drafted from the description if left out
 
 # Helper function to get current teacher (simplified - in production, verify JWT)
 async def get_current_teacher(authorization: Optional[str] = Header(None)):
@@ -938,7 +940,13 @@ async def update_activity(
         update_data['description'] = request.description
         
         if request.settings:
-            update_data['settings'] = request.settings
+            new_settings = dict(request.settings)
+            # Tidy the lesson plan. Without one, a new plan is drafted from the description.
+            lesson_plan = read_plan(new_settings)
+            new_settings.pop('lesson_plan', None)
+            if lesson_plan:
+                new_settings['lesson_plan'] = lesson_plan
+            update_data['settings'] = new_settings
         
         print(f"Updating activity {activity_id} with data: {update_data}")
         result = supabase.table('learning_activities').update(update_data).eq('activity_id', activity_id).eq('teacher_id', user['id']).execute()
@@ -2559,6 +2567,14 @@ Keep it concise - focus on key teaching points and conversation structure."""
             'phases': ['introduction', 'teach', 'practice', 'evaluate']
         }
         
+        # The plan students see beside the chat: the teacher's own, or a draft of it
+        lesson_plan = make_plan(request.lesson_plan_steps, by_teacher=True)
+        if not lesson_plan:
+            try:
+                lesson_plan = draft_plan(ResponseGenerator(), request.topic, request.description, request.difficulty)
+            except Exception as plan_error:
+                print(f"Lesson plan draft failed: {plan_error}")
+        
         # Store classroom_id in metadata as fallback if column doesn't exist
         if request.classroom_id:
             activity_metadata['classroom_id'] = request.classroom_id
@@ -2595,7 +2611,8 @@ Keep it concise - focus on key teaching points and conversation structure."""
             'activity_type': 'conversational',
             'difficulty': request.difficulty,
             'estimated_time_minutes': request.estimated_time_minutes,
-            'settings': activity_metadata,  # Use settings column (exists in schema)
+            # Use settings column (exists in schema). The plan lives only here, so there is one copy to edit.
+            'settings': {**activity_metadata, 'lesson_plan': lesson_plan} if lesson_plan else activity_metadata,
             'knowledge_source_mode': knowledge_source_mode,
             'topic': request.topic,
             'teaching_style': request.teaching_style

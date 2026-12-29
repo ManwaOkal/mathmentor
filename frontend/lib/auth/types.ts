@@ -60,7 +60,7 @@ export interface LearningActivity {
   teacher_id: string;
   title: string;
   description?: string;
-  activity_type: 'quiz' | 'qna' | 'interactive' | 'reflection';
+  activity_type: 'quiz' | 'qna' | 'interactive' | 'reflection' | 'conversational';
   difficulty: 'beginner' | 'intermediate' | 'advanced';
   estimated_time_minutes?: number;
   learning_objectives?: string[];
