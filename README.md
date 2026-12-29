@@ -160,6 +160,16 @@ print(response.json())
 
 See `instructions.md` for detailed implementation roadmap.
 
+## 🚢 Deploying
+
+Every push to `main` goes live by itself:
+
+- **Checks** (`.github/workflows/checks.yml`): the backend tests, then the website's types and build.
+- **Backend** (Render): deploys once the checks pass. If one fails, the old version stays up.
+- **Website** (Vercel): deploys straight away, without waiting for the checks.
+
+Database changes are not automatic. Run new files from `supabase/migrations/` in the Supabase SQL editor before pushing code that needs them.
+
 ## 📝 License
 
 MIT
