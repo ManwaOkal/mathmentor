@@ -28,6 +28,22 @@ except ImportError:
     DOCX_AVAILABLE = False
 
 
+AI_UNAVAILABLE = (
+    "MathMentor's AI service isn't available right now, so your file couldn't be read. "
+    "There's nothing wrong with the file. Please try again later."
+)
+UNREADABLE = "We couldn't read this file. Try saving it again as a PDF or .docx, then upload it."
+
+
+class DocumentProblem(Exception):
+    """A reason a document can't be used, worded for the teacher who uploaded it."""
+
+
+def teacher_message(error: Exception) -> str:
+    """What to tell the teacher. The technical details stay in the server log."""
+    return str(error) if isinstance(error, DocumentProblem) else UNREADABLE
+
+
 class DocumentProcessor:
     """Processes teacher-uploaded documents."""
     
@@ -48,6 +64,7 @@ class DocumentProcessor:
         Returns:
             Processing result with chunk count
         """
+        document: Dict[str, Any] = {}
         try:
             # Get document record
             doc_result = self.supabase.table('teacher_documents').select('*').eq('document_id', document_id).single().execute()
@@ -83,7 +100,10 @@ class DocumentProcessor:
             print(f"[DocumentProcessor] Extracted {len(text)} characters from document")
             
             if not text:
-                raise ValueError("Failed to extract text from document")
+                raise DocumentProblem(
+                    "We couldn't find any text in this file. It may be a scan or photos of pages. "
+                    "Please upload a version whose text you can select."
+                )
             
             # Chunk the document
             print(f"[DocumentProcessor] Chunking document...")
@@ -107,7 +127,10 @@ class DocumentProcessor:
             
             # Generate embeddings (this can take time - OpenAI API calls)
             print(f"[DocumentProcessor] Generating embeddings for {len(chunks)} chunks (this may take a moment)...")
-            chunks = self.embedder.embed_chunks(chunks)
+            try:
+                chunks = self.embedder.embed_chunks(chunks)
+            except Exception as ai_error:
+                raise DocumentProblem(AI_UNAVAILABLE) from ai_error
             print(f"[DocumentProcessor] Embeddings generated successfully")
             
             # Store chunks in database
@@ -155,14 +178,14 @@ class DocumentProcessor:
                 self.supabase.table('teacher_documents').update({
                     'status': 'failed',
                     'metadata': {
-                        **document.get('metadata', {}),
-                        'error': str(e)
+                        **(document.get('metadata') or {}),
+                        'error': teacher_message(e)
                     }
                 }).eq('document_id', document_id).execute()
-            except:
-                pass
+            except Exception as update_error:
+                print(f"[DocumentProcessor] Could not mark {document_id} as failed: {update_error}")
             
-            raise Exception(f"Failed to process document: {str(e)}")
+            raise
     
     async def _extract_text_from_file(self, file_url: str, file_type: Optional[str]) -> str:
         """
@@ -179,7 +202,7 @@ class DocumentProcessor:
         # Download file if it's a URL
         file_content = None
         if file_url.startswith('http://') or file_url.startswith('https://'):
-            async with httpx.AsyncClient() as client:
+            async with httpx.AsyncClient(timeout=60) as client:
                 response = await client.get(file_url)
                 response.raise_for_status()
                 file_content = response.content
@@ -196,7 +219,12 @@ class DocumentProcessor:
         if not file_content:
             raise ValueError("Could not retrieve file content")
         
-        # Extract text based on file type
+        text = self._read_text(file_content, file_url.lower(), file_type)
+        # Maths fonts in PDFs can produce characters that the database refuses to store
+        return text.replace('\x00', ' ').encode('utf-8', 'ignore').decode('utf-8')
+    
+    def _read_text(self, file_content: bytes, file_url: str, file_type: Optional[str]) -> str:
+        """Read the text out of a file, going by its type or its (lowercase) name."""
         if file_type == 'text/plain' or file_url.endswith('.txt'):
             try:
                 return file_content.decode('utf-8')
@@ -213,6 +241,8 @@ class DocumentProcessor:
             import io
             pdf_file = io.BytesIO(file_content)
             pdf_reader = pypdf.PdfReader(pdf_file)
+            if pdf_reader.is_encrypted and not pdf_reader.decrypt(''):
+                raise DocumentProblem("This PDF is locked with a password. Please upload a copy without one.")
             
             text_parts = []
             for page_num, page in enumerate(pdf_reader.pages):
@@ -249,7 +279,8 @@ class DocumentProcessor:
             return "\n\n".join(text_parts) if text_parts else ""
         
         else:
-            raise ValueError(f"Unsupported file type: {file_type}")
+            print(f"[DocumentProcessor] Unsupported file type: {file_type}")
+            raise DocumentProblem("We can't read this kind of file. Please save it as a PDF or .docx and upload that.")
     
     def _detect_formulas(self, text: str) -> bool:
         """Detect if text contains mathematical formulas."""

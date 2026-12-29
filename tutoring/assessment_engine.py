@@ -4,13 +4,14 @@ AI-powered assessment and feedback generation for student activities.
 import os
 from typing import Dict, Any, List
 from openai import OpenAI
+from lib.ai_models import TUTOR_MODEL, reply_settings
 from lib.supabase_client import get_supabase_client
 
 
 class AssessmentEngine:
     """AI-powered assessment and feedback generation."""
     
-    def __init__(self, model: str = "gpt-3.5-turbo"):
+    def __init__(self, model: str = TUTOR_MODEL):
         api_key = os.getenv("OPENAI_API_KEY")
         if not api_key:
             raise ValueError("OPENAI_API_KEY environment variable is required")
@@ -75,8 +76,7 @@ class AssessmentEngine:
                         "content": assessment_prompt
                     }
                 ],
-                temperature=0.7,
-                max_tokens=1000
+                **reply_settings(1000)
             )
             
             assessment_text = response.choices[0].message.content
@@ -225,8 +225,7 @@ Return as structured text.
                         "content": prompt
                     }
                 ],
-                temperature=0.7,
-                max_tokens=1500
+                **reply_settings(1500)
             )
             
             # Parse response (simplified)

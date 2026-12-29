@@ -148,7 +148,7 @@ class ApiClient {
         const controller = new AbortController()
         // Use longer timeout for document list polling (60 seconds) or AI generation (2 minutes)
         const isDocumentListPoll = endpoint.includes('/documents/') && (!options.method || options.method === 'GET')
-        const isAIGeneration = endpoint.includes('/activities/conversational') || endpoint.includes('/test-teaching-flow')
+        const isAIGeneration = ['/activities/conversational', '/activities/generate', '/test-teaching-flow', '/test-behavior'].some((path) => endpoint.includes(path))
         const timeout = isDocumentListPoll ? 60000 : (isAIGeneration ? LONG_REQUEST_TIMEOUT : REQUEST_TIMEOUT)
         const timeoutId = setTimeout(() => controller.abort(), timeout)
 

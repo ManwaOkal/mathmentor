@@ -1015,7 +1015,6 @@ Current phase: {teaching_phase}
         
         ai_response = generator.generate_response(
             prompt=prompt,
-            temperature=0.85,  # Higher temperature for more creative, engaging, and natural responses
             max_tokens=3000  # Reduced by 25% for faster response times
         )
         
@@ -1259,7 +1258,6 @@ Feedback:"""
                 generator = ResponseGenerator()
                 ai_feedback = generator.generate_response(
                     prompt=prompt,
-                    temperature=0.7,
                     max_tokens=200
                 )
                 
@@ -1725,7 +1723,6 @@ Response:"""
         generator = ResponseGenerator()
         response = generator.generate_response(
             prompt=prompt,
-            temperature=0.7,
             max_tokens=700  # Room for a short reply and the lesson block
         )
         response, lesson = split_reply(response, lesson_plan, current_step)
@@ -1905,7 +1902,6 @@ Return JSON: {{"score": <number 0-100>, "feedback": "<detailed feedback that acc
         generator = ResponseGenerator()
         response = generator.generate_response(
             prompt=prompt,
-            temperature=0.1,
             max_tokens=500  # Increased to allow for correctness analysis
         )
         

@@ -4,6 +4,7 @@ Generates responses using OpenAI LLM with RAG context.
 import os
 from typing import Optional, Dict, Any, List
 from openai import OpenAI
+from lib.ai_models import TUTOR_MODEL, reply_settings
 from rag_engine.prompts import (
     format_tutor_prompt,
     format_concept_explanation,
@@ -24,29 +25,26 @@ class ResponseGenerator:
         Initialize response generator.
         
         Args:
-            model: OpenAI model to use. Defaults to OPENAI_MODEL env var or gpt-3.5-turbo
+            model: OpenAI model to use. Defaults to the tutor model
         """
         api_key = os.getenv("OPENAI_API_KEY")
         if not api_key:
             raise ValueError("OPENAI_API_KEY environment variable is required")
         
         self.client = OpenAI(api_key=api_key)
-        # Use model from parameter, env var, or default to gpt-3.5-turbo
-        self.model = model or os.getenv("OPENAI_MODEL", "gpt-3.5-turbo")
+        self.model = model or TUTOR_MODEL
     
     def generate_response(
         self,
         prompt: str,
-        temperature: float = 0.7,
         max_tokens: int = 1000,
-        timeout: int = 30
+        timeout: int = 60
     ) -> str:
         """
         Generate response from LLM.
         
         Args:
             prompt: Complete prompt string
-            temperature: Sampling temperature (0-1)
             max_tokens: Maximum tokens in response
             timeout: Request timeout in seconds
             
@@ -69,8 +67,7 @@ class ResponseGenerator:
                         "content": prompt
                     }
                 ],
-                temperature=temperature,
-                max_tokens=max_tokens,
+                **reply_settings(max_tokens),
                 timeout=timeout
             )
             
@@ -78,7 +75,10 @@ class ResponseGenerator:
             if elapsed > 10:
                 print(f"⚠️ Slow API response: {elapsed:.2f}s")
             
-            return response.choices[0].message.content
+            reply = response.choices[0].message.content
+            if not reply:
+                raise ValueError(f"The reply was empty ({response.choices[0].finish_reason})")
+            return reply
         except Exception as e:
             raise Exception(f"Failed to generate response: {str(e)}")
     
@@ -251,7 +251,7 @@ class ResponseGenerator:
             num_questions=num_questions
         )
         
-        response = self.generate_response(prompt, max_tokens=2000, temperature=0.7)  # Reduced for faster responses
+        response = self.generate_response(prompt, max_tokens=2000)  # Reduced for faster responses
         
         # Try to extract JSON from response
         try:

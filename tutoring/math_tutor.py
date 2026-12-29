@@ -21,7 +21,7 @@ class MathTutor:
         Initialize MathTutor.
         
         Args:
-            model: OpenAI model to use. Defaults to OPENAI_MODEL env var or gpt-3.5-turbo
+            model: OpenAI model to use. Defaults to the tutor model
         """
         self.retriever = ContentRetriever()
         self.generator = ResponseGenerator(model=model)

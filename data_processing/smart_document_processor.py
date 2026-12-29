@@ -8,6 +8,8 @@ from typing import List, Dict, Any, Optional
 from dataclasses import dataclass
 from enum import Enum
 
+from lib.ai_models import BACKGROUND_MODEL, reply_settings
+
 try:
     import openai
     OPENAI_AVAILABLE = True
@@ -40,7 +42,7 @@ class EducationalSegment:
 class SmartDocumentProcessor:
     """Uses LLMs to intelligently extract educational content from documents"""
     
-    def __init__(self, model: str = "gpt-4o-mini"):
+    def __init__(self, model: str = BACKGROUND_MODEL):
         if not OPENAI_AVAILABLE:
             raise ImportError("openai package is required for smart document processing")
         self.model = model
@@ -136,7 +138,7 @@ Return JSON with this structure:
                     {"role": "system", "content": "You are an expert math curriculum analyst. Return only valid JSON."},
                     {"role": "user", "content": prompt}
                 ],
-                temperature=0.1,
+                **reply_settings(8000),
                 response_format={"type": "json_object"}
             )
             
@@ -245,7 +247,7 @@ Return JSON:
                     {"role": "system", "content": "You are an expert math teacher analyzing educational content. Return only valid JSON."},
                     {"role": "user", "content": prompt}
                 ],
-                temperature=0.1,
+                **reply_settings(8000),
                 response_format={"type": "json_object"}
             )
             
@@ -332,7 +334,7 @@ Return JSON object with learning_path array:
                     {"role": "system", "content": "You are an expert math curriculum designer. Return only valid JSON."},
                     {"role": "user", "content": prompt}
                 ],
-                temperature=0.3,
+                **reply_settings(8000),
                 response_format={"type": "json_object"}
             )
             
@@ -471,12 +473,12 @@ Return JSON object with questions array:
         
         try:
             response = client.chat.completions.create(
-                model="gpt-4o-mini",
+                model=BACKGROUND_MODEL,
                 messages=[
                     {"role": "system", "content": "You create math questions that directly test understanding of specific teaching material. Return only valid JSON."},
                     {"role": "user", "content": prompt}
                 ],
-                temperature=0.3,
+                **reply_settings(8000),
                 response_format={"type": "json_object"}
             )
             

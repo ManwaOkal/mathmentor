@@ -71,7 +71,7 @@ Level: {difficulty}{instructions}
 Write 3 to 5 steps, in teaching order. Each step is a short instruction of at most 6 words, such as "Estimate the area with strips". Stay within the teacher's instructions. Use plain words, with no LaTeX and no $ signs.
 Reply with the steps only, one per line."""
     try:
-        reply = generator.generate_response(prompt=prompt, temperature=0.3, max_tokens=150)
+        reply = generator.generate_response(prompt=prompt, max_tokens=150)
     except Exception as error:
         print(f"Could not draft a lesson plan: {error}")
         return None

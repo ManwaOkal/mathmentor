@@ -188,7 +188,7 @@ export default function PromptActivityCreation({
       // Error occurred
       setUploadedDocuments(prev => prev.map(doc => 
         doc.document_id === tempId 
-          ? { ...doc, status: 'error', error_message: error?.message || 'Upload failed' }
+          ? { ...doc, status: 'error', error_message: 'The upload didn’t go through. Check your connection, or sign out and in again, then retry.' }
           : doc
       ))
     } finally {
@@ -196,14 +196,12 @@ export default function PromptActivityCreation({
     }
   }, [session, classroomId, pollDocumentStatus])
 
-  const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files
-    if (!files || files.length === 0) return
-
-    Array.from(files).forEach(file => {
+  // Files from the picker and files dropped on the page get the same checks
+  const addFiles = useCallback((files: File[]) => {
+    files.forEach(file => {
       const fileExt = file.name.split('.').pop()?.toLowerCase()
-      if (!['pdf', 'doc', 'docx'].includes(fileExt || '')) {
-        alert(`File ${file.name} is not supported. Please upload PDF or Word documents.`)
+      if (!['pdf', 'docx'].includes(fileExt || '')) {
+        alert(`${file.name} is not supported. Please save it as a PDF or .docx file and upload that.`)
         return
       }
 
@@ -214,12 +212,16 @@ export default function PromptActivityCreation({
 
       handleFileUpload(file)
     })
+  }, [handleFileUpload])
+
+  const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    addFiles(Array.from(e.target.files || []))
 
     // Reset input
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
     }
-  }, [handleFileUpload])
+  }, [addFiles])
 
   const handleRemoveDocument = (documentId: string) => {
     // Clean up any active polling for this document
@@ -252,13 +254,7 @@ export default function PromptActivityCreation({
     e.preventDefault()
     e.stopPropagation()
     
-    const files = Array.from(e.dataTransfer.files)
-    files.forEach(file => {
-      const fileExt = file.name.split('.').pop()?.toLowerCase()
-      if (['pdf', 'doc', 'docx'].includes(fileExt || '')) {
-        handleFileUpload(file)
-      }
-    })
+    addFiles(Array.from(e.dataTransfer.files))
   }
 
   const handleCreate = async () => {
@@ -735,7 +731,7 @@ export default function PromptActivityCreation({
                         Drag & drop files here, or <span className="text-gray-900 underline font-bold">click to browse</span>
                       </p>
                       <p className="text-xs text-gray-500">
-                        PDF, DOC, DOCX (Max 50MB per file)
+                        PDF or DOCX (Max 50MB per file)
                       </p>
                     </div>
                   </div>
@@ -743,7 +739,7 @@ export default function PromptActivityCreation({
                     ref={fileInputRef}
                     type="file"
                     multiple
-                    accept=".pdf,.doc,.docx"
+                    accept=".pdf,.docx"
                     onChange={handleFileSelect}
                     className="hidden"
                     disabled={processingStatus.status === 'processing' || uploading}
@@ -787,6 +783,9 @@ export default function PromptActivityCreation({
                                   {new Date(doc.uploaded_at).toLocaleDateString()}
                                 </span>
                               </div>
+                              {doc.status === 'error' && doc.error_message && (
+                                <p role="alert" className="mt-1.5 text-xs leading-relaxed text-red-700">{doc.error_message}</p>
+                              )}
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
@@ -1057,7 +1056,7 @@ export default function PromptActivityCreation({
                       Drag & drop files here, or <span className="text-gray-900 underline font-bold">click to browse</span>
                     </p>
                     <p className="text-xs text-gray-500 font-medium">
-                      PDF, DOC, DOCX (Max 50MB per file)
+                      PDF or DOCX (Max 50MB per file)
                     </p>
                   </div>
                 </div>
@@ -1065,7 +1064,7 @@ export default function PromptActivityCreation({
               ref={fileInputRef}
               type="file"
               multiple
-              accept=".pdf,.doc,.docx"
+              accept=".pdf,.docx"
               onChange={handleFileSelect}
               className="hidden"
               disabled={processingStatus.status === 'processing' || uploading}
@@ -1109,6 +1108,9 @@ export default function PromptActivityCreation({
                             {new Date(doc.uploaded_at).toLocaleDateString()}
                           </span>
                         </div>
+                              {doc.status === 'error' && doc.error_message && (
+                                <p role="alert" className="mt-1.5 text-xs leading-relaxed text-red-700">{doc.error_message}</p>
+                              )}
                       </div>
                     </div>
                         <div className="flex items-center gap-3">

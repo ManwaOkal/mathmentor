@@ -313,8 +313,16 @@ async def upload_document(
             """Background task to process document"""
             try:
                 print(f"[Background] ===== Starting document processing for {doc_id} =====")
-                from tutoring.document_processor import DocumentProcessor
-                processor = DocumentProcessor()
+                from tutoring.document_processor import AI_UNAVAILABLE, DocumentProcessor
+                try:
+                    processor = DocumentProcessor()
+                except Exception:
+                    # Without this the document would show as "reading" for ever
+                    get_supabase_client().table('teacher_documents').update({
+                        'status': 'failed',
+                        'metadata': {**document_data['metadata'], 'error': AI_UNAVAILABLE}
+                    }).eq('document_id', doc_id).execute()
+                    raise
                 
                 print(f"[Background] Processor created, calling process_document...")
                 result = await processor.process_document(doc_id)
@@ -325,19 +333,6 @@ async def upload_document(
                 print(f"[Background] ===== ERROR processing document {doc_id} =====")
                 print(f"[Background] Error: {proc_error}")
                 print(f"[Background] Traceback: {error_trace}")
-                # Update status to failed
-                try:
-                    supabase_client = get_supabase_client()
-                    supabase_client.table('teacher_documents').update({
-                        'status': 'failed',
-                        'metadata': {
-                            'error': str(proc_error),
-                            'error_trace': error_trace
-                        }
-                    }).eq('document_id', doc_id).execute()
-                    print(f"[Background] Updated document status to 'failed'")
-                except Exception as update_error:
-                    print(f"[Background] Failed to update document status: {update_error}")
         
         # Add background task - FastAPI BackgroundTasks can handle async functions
         background_tasks.add_task(process_document_background, document_id)
@@ -762,7 +757,6 @@ async def generate_activity_background(
         # Get AI response
         ai_response = generator.generate_response(
             prompt=prompt,
-            temperature=0.7,
             max_tokens=3000
         )
         
@@ -1545,7 +1539,6 @@ async def generate_learning_activities(
             # Get AI response
             ai_response = generator.generate_response(
                 prompt=prompt,
-                temperature=0.7,
                 max_tokens=3000
             )
             
@@ -1739,7 +1732,6 @@ async def generate_activity_from_prompt(
             # Get AI response
             ai_response = generator.generate_response(
                 prompt=prompt,
-                temperature=0.7,
                 max_tokens=3000
             )
             
@@ -2389,7 +2381,6 @@ Answer:"""
         generator = ResponseGenerator()
         response = generator.generate_response(
             prompt=prompt,
-            temperature=0.7,
             max_tokens=1000
         )
         
@@ -2482,7 +2473,6 @@ The flow should feel natural and conversational, not like a quiz. Focus on under
         generator = ResponseGenerator()
         response = generator.generate_response(
             prompt=prompt,
-            temperature=0.7,
             max_tokens=2000
         )
         
@@ -2544,7 +2534,6 @@ Keep it concise - focus on key teaching points and conversation structure."""
             generator = ResponseGenerator()
             detailed_flow = generator.generate_response(
                 prompt=flow_prompt,
-                temperature=0.7,
                 max_tokens=400  # Very short to avoid timeout
             )
             if detailed_flow and len(detailed_flow) > 50:
