@@ -294,3 +294,77 @@ h1, h2, h3, h4, h5, h6 {
 .animate-shine {
   animation: shine 8s infinite;
 }
+
+/* Product demos on the landing, For Teachers and For Students pages */
+@keyframes demo-word {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+@keyframes demo-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes demo-send {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+}
+
+@keyframes demo-dot {
+  0%, 60%, 100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes demo-caret {
+  0%, 55% {
+    opacity: 1;
+  }
+  56%, 100% {
+    opacity: 0;
+  }
+}
+
+.demo-word {
+  display: inline-block;
+  animation: demo-word 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.demo-rise {
+  animation: demo-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.demo-send {
+  transform-origin: bottom right;
+  animation: demo-send 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.demo-dot {
+  animation: demo-dot 1.2s ease-in-out infinite;
+}
+
+.demo-caret {
+  animation: demo-caret 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-word,
+  .demo-rise,
+  .demo-send,
+  .demo-dot,
+  .demo-caret {
+    animation: none;
+  }
+}

@@ -6,6 +6,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import Auth from '@/components/Auth'
 import Navbar from '@/components/Navbar'
+import LaptopFrame from '@/components/landing/LaptopFrame'
 import TeacherLessonPreview from '@/components/landing/TeacherLessonPreview'
 import { 
   CheckCircle,
@@ -167,9 +168,9 @@ function HomeContent() {
       {/* Hero Section - Editorial Style */}
       <section className="relative pt-8 sm:pt-12 pb-16 sm:pb-20 px-4 sm:px-6 lg:px-8 overflow-hidden">
         <div className="max-w-7xl mx-auto relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-10 lg:gap-10 items-center">
             {/* Left: Content */}
-            <div className="lg:pr-12">
+            <div>
               <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-bold mb-8 leading-[1.05] tracking-[-0.02em]">
                 <span className="bg-gradient-to-r from-slate-800 via-slate-700 to-slate-900 bg-clip-text text-transparent">Train your own AI</span>{' '}
                 <span className="bg-gradient-to-r from-slate-800 via-slate-700 to-slate-900 bg-clip-text text-transparent">teaching assistants</span>
@@ -211,21 +212,9 @@ function HomeContent() {
             </div>
 
             {/* Right: lesson chat showing the teacher's plan */}
-            <div className="relative w-full flex items-center justify-center lg:pl-12">
-              <div className="relative w-full max-w-2xl -mt-8">
-                {/* Softer laptop mockup */}
-                <div className="relative">
-                  <div className="relative rounded-xl overflow-hidden shadow-lg bg-gray-900 p-1">
-                    <div className="bg-white rounded-lg overflow-hidden">
-                <TeacherLessonPreview />
-              </div>
-            </div>
-                  <div className="relative h-3 bg-gray-800 rounded-b-xl shadow-lg">
-                    <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-24 h-0.5 bg-gray-700 rounded-b"></div>
-          </div>
-        </div>
-              </div>
-            </div>
+            <LaptopFrame maxWidth={720}>
+              <TeacherLessonPreview />
+            </LaptopFrame>
           </div>
         </div>
       </section>

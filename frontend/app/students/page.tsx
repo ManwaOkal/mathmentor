@@ -1,8 +1,14 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Image from 'next/image'
 import Navbar from '@/components/Navbar'
+import LaptopFrame from '@/components/landing/LaptopFrame'
+import {
+  JoinClassroomScreen,
+  MyClassesScreen,
+  AssignedActivitiesScreen,
+  FeedbackScreen,
+} from '@/components/landing/StudentScreens'
 import TeacherLessonPreview from '@/components/landing/TeacherLessonPreview'
 import Auth from '@/components/Auth'
 import { useAuth } from '@/lib/auth/useAuth'
@@ -179,7 +185,7 @@ export default function StudentsPage() {
         <div className="max-w-7xl mx-auto relative z-10">
           <div className="space-y-24 sm:space-y-32">
             {/* Step 1 */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center relative">
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)] gap-12 lg:gap-16 items-center relative">
               {/* Sticky note decoration */}
               <div className="absolute -left-8 top-8 w-28 h-28 bg-yellow-100 rotate-6 shadow-2xl hidden lg:block" style={{
                 clipPath: 'polygon(0 0, 100% 0, 100% 85%, 95% 90%, 0 90%)',
@@ -194,33 +200,14 @@ export default function StudentsPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center">
-                <div className="relative w-full" style={{ maxWidth: '510px' }}>
-                  {/* Softer laptop mockup */}
-                  <div className="relative">
-                    <div className="relative rounded-xl overflow-hidden shadow-lg bg-gray-900 p-1" style={{ aspectRatio: '510/350' }}>
-                      <div className="bg-white rounded-lg overflow-y-auto h-full">
-                        <Image
-                          src="/student_join_classroom_page.png"
-                          alt="Student joining classroom"
-                          width={600}
-                          height={400}
-                          className="w-full"
-                          quality={85}
-                          loading="lazy"
-                          sizes="(max-width: 640px) 100vw, 510px"
-                        />
-                      </div>
-                    </div>
-                    <div className="relative h-3 bg-gray-800 rounded-b-xl shadow-lg">
-                      <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-24 h-0.5 bg-gray-700 rounded-b"></div>
-                    </div>
-                  </div>
-                </div>
+                <LaptopFrame>
+                  <JoinClassroomScreen />
+                </LaptopFrame>
               </div>
             </div>
 
             {/* Step 2 - View Classes and Activities */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center relative">
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,6fr)_minmax(0,4fr)] gap-12 lg:gap-16 items-center relative">
               {/* Sticky note decoration */}
               <div className="absolute -right-8 top-8 w-28 h-28 bg-blue-100 -rotate-6 shadow-2xl hidden lg:block lg:order-2" style={{
                 clipPath: 'polygon(0 0, 100% 0, 100% 85%, 95% 90%, 0 90%)',
@@ -235,33 +222,14 @@ export default function StudentsPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center lg:order-1">
-                <div className="relative w-full" style={{ maxWidth: '510px' }}>
-                  {/* Softer laptop mockup */}
-                  <div className="relative">
-                    <div className="relative rounded-xl overflow-hidden shadow-lg bg-gray-900 p-1" style={{ aspectRatio: '510/350' }}>
-                      <div className="bg-white rounded-lg overflow-y-auto h-full">
-                        <Image
-                          src="/see_all clases you are enrolled in and click on a class to complete the activites .png"
-                          alt="View all enrolled classes and activities"
-                          width={600}
-                          height={400}
-                          className="w-full"
-                          quality={85}
-                          loading="lazy"
-                          sizes="(max-width: 640px) 100vw, 510px"
-                        />
-                      </div>
-                    </div>
-                    <div className="relative h-3 bg-gray-800 rounded-b-xl shadow-lg">
-                      <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-24 h-0.5 bg-gray-700 rounded-b"></div>
-                    </div>
-                  </div>
-                </div>
+                <LaptopFrame>
+                  <MyClassesScreen />
+                </LaptopFrame>
               </div>
             </div>
 
             {/* Step 3 - View Assigned Activities */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center relative">
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)] gap-12 lg:gap-16 items-center relative">
               {/* Sticky note decoration */}
               <div className="absolute -left-8 top-8 w-28 h-28 bg-pink-100 rotate-6 shadow-2xl hidden lg:block" style={{
                 clipPath: 'polygon(0 0, 100% 0, 100% 85%, 95% 90%, 0 90%)',
@@ -276,33 +244,14 @@ export default function StudentsPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center">
-                <div className="relative w-full" style={{ maxWidth: '510px' }}>
-                  {/* Softer laptop mockup */}
-                  <div className="relative">
-                    <div className="relative rounded-xl overflow-hidden shadow-lg bg-gray-900 p-1" style={{ aspectRatio: '510/350' }}>
-                      <div className="bg-white rounded-lg overflow-y-auto h-full">
-                        <Image
-                          src="/student_class_activity_view.png"
-                          alt="View assigned activities for a class"
-                          width={600}
-                          height={400}
-                          className="w-full"
-                          quality={85}
-                          loading="lazy"
-                          sizes="(max-width: 640px) 100vw, 510px"
-                        />
-                      </div>
-                    </div>
-                    <div className="relative h-3 bg-gray-800 rounded-b-xl shadow-lg">
-                      <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-24 h-0.5 bg-gray-700 rounded-b"></div>
-                    </div>
-                  </div>
-                </div>
+                <LaptopFrame>
+                  <AssignedActivitiesScreen />
+                </LaptopFrame>
               </div>
             </div>
 
             {/* Step 4 - Reversed */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center relative">
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,6fr)_minmax(0,4fr)] gap-12 lg:gap-16 items-center relative">
               {/* Sticky note decoration */}
               <div className="absolute -right-8 top-8 w-28 h-28 bg-green-100 -rotate-6 shadow-2xl hidden lg:block lg:order-2" style={{
                 clipPath: 'polygon(0 0, 100% 0, 100% 85%, 95% 90%, 0 90%)',
@@ -311,19 +260,9 @@ export default function StudentsPage() {
                 <div className="p-3 text-xs font-semibold text-slate-800">Step 4</div>
               </div>
               <div className="relative w-full flex items-center justify-center order-2 lg:order-1">
-                <div className="relative w-full" style={{ maxWidth: '510px' }}>
-                  {/* Softer laptop mockup */}
-                  <div className="relative">
-                    <div className="relative rounded-xl overflow-hidden shadow-lg bg-gray-900 p-1">
-                      <div className="bg-white rounded-lg overflow-hidden">
-                        <TeacherLessonPreview />
-                      </div>
-                    </div>
-                    <div className="relative h-3 bg-gray-800 rounded-b-xl shadow-lg">
-                      <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-24 h-0.5 bg-gray-700 rounded-b"></div>
-                    </div>
-                  </div>
-                </div>
+                <LaptopFrame>
+                  <TeacherLessonPreview />
+                </LaptopFrame>
               </div>
               <div className="space-y-6 relative z-10 order-1 lg:order-2">
                 <h3 className="text-3xl sm:text-4xl font-semibold text-[#1f1f1f] leading-tight">Start Learning</h3>
@@ -334,7 +273,7 @@ export default function StudentsPage() {
             </div>
 
             {/* Step 5 */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center relative">
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)] gap-12 lg:gap-16 items-center relative">
               {/* Sticky note decoration */}
               <div className="absolute -left-8 top-8 w-28 h-28 bg-purple-100 rotate-6 shadow-2xl hidden lg:block" style={{
                 clipPath: 'polygon(0 0, 100% 0, 100% 85%, 95% 90%, 0 90%)',
@@ -349,28 +288,9 @@ export default function StudentsPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center">
-                <div className="relative w-full" style={{ maxWidth: '510px' }}>
-                  {/* Softer laptop mockup */}
-                  <div className="relative">
-                    <div className="relative rounded-xl overflow-hidden shadow-lg bg-gray-900 p-1" style={{ aspectRatio: '510/350' }}>
-                      <div className="bg-white rounded-lg overflow-y-auto h-full">
-                        <Image
-                          src="/feedback_student_received_from_ai.png"
-                          alt="Student feedback and progress"
-                          width={600}
-                          height={400}
-                          className="w-full"
-                          quality={85}
-                          loading="lazy"
-                          sizes="(max-width: 640px) 100vw, 510px"
-                        />
-                      </div>
-                    </div>
-                    <div className="relative h-3 bg-gray-800 rounded-b-xl shadow-lg">
-                      <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-24 h-0.5 bg-gray-700 rounded-b"></div>
-                    </div>
-                  </div>
-                </div>
+                <LaptopFrame>
+                  <FeedbackScreen />
+                </LaptopFrame>
               </div>
             </div>
           </div>

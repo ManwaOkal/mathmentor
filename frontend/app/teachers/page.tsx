@@ -1,9 +1,17 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Image from 'next/image'
 import Navbar from '@/components/Navbar'
 import Auth from '@/components/Auth'
+import LaptopFrame from '@/components/landing/LaptopFrame'
+import {
+  ClassroomsScreen,
+  CreateActivityScreen,
+  ActivitiesScreen,
+  FineTuningScreen,
+  StudentProgressScreen,
+  AnalyticsScreen,
+} from '@/components/landing/TeacherScreens'
 import { useAuth } from '@/lib/auth/useAuth'
 import { useRouter } from 'next/navigation'
 import { UserRole } from '@/lib/auth/types'
@@ -178,7 +186,7 @@ export default function TeachersPage() {
         <div className="max-w-7xl mx-auto relative z-10">
           <div className="space-y-24 sm:space-y-32">
             {/* Create Classroom */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center relative">
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)] gap-12 lg:gap-16 items-center relative">
               {/* Sticky note decoration */}
               <div className="absolute -left-8 top-8 w-28 h-28 bg-yellow-100 rotate-6 shadow-2xl hidden lg:block" style={{
                 clipPath: 'polygon(0 0, 100% 0, 100% 85%, 95% 90%, 0 90%)',
@@ -193,33 +201,14 @@ export default function TeachersPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center">
-                <div className="relative w-full" style={{ maxWidth: '510px' }}>
-                  {/* Softer laptop mockup */}
-                  <div className="relative">
-                    <div className="relative rounded-xl overflow-hidden shadow-lg bg-gray-900 p-1" style={{ aspectRatio: '510/350' }}>
-                      <div className="bg-white rounded-lg overflow-y-auto h-full">
-                        <Image
-                          src="/teacher_classrooms_view.png"
-                          alt="Teacher classrooms view"
-                          width={800}
-                          height={500}
-                          className="w-full"
-                          quality={85}
-                          loading="lazy"
-                          sizes="(max-width: 640px) 100vw, 510px"
-                        />
-                      </div>
-                    </div>
-                    <div className="relative h-3 bg-gray-800 rounded-b-xl shadow-lg">
-                      <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-24 h-0.5 bg-gray-700 rounded-b"></div>
-                    </div>
-                  </div>
-                </div>
+                <LaptopFrame>
+                  <ClassroomsScreen />
+                </LaptopFrame>
               </div>
             </div>
 
             {/* Create Activities - Reversed */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center relative">
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,6fr)_minmax(0,4fr)] gap-12 lg:gap-16 items-center relative">
               {/* Sticky note decoration */}
               <div className="absolute -right-8 top-8 w-28 h-28 bg-blue-100 -rotate-6 shadow-2xl hidden lg:block lg:order-2" style={{
                 clipPath: 'polygon(0 0, 100% 0, 100% 85%, 95% 90%, 0 90%)',
@@ -234,33 +223,14 @@ export default function TeachersPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center lg:order-1">
-                <div className="relative w-full" style={{ maxWidth: '510px' }}>
-                  {/* Softer laptop mockup */}
-                  <div className="relative">
-                    <div className="relative rounded-xl overflow-hidden shadow-lg bg-gray-900 p-1" style={{ aspectRatio: '510/350' }}>
-                      <div className="bg-white rounded-lg overflow-y-auto h-full">
-                        <Image
-                          src="/teacher_activity_creation_form.png"
-                          alt="Teacher activity creation form"
-                          width={800}
-                          height={500}
-                          className="w-full"
-                          quality={85}
-                          loading="lazy"
-                          sizes="(max-width: 640px) 100vw, 510px"
-                        />
-                      </div>
-                    </div>
-                    <div className="relative h-3 bg-gray-800 rounded-b-xl shadow-lg">
-                      <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-24 h-0.5 bg-gray-700 rounded-b"></div>
-                    </div>
-                  </div>
-                </div>
+                <LaptopFrame>
+                  <CreateActivityScreen />
+                </LaptopFrame>
               </div>
             </div>
 
             {/* Manage Created Activities */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center relative">
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)] gap-12 lg:gap-16 items-center relative">
               {/* Sticky note decoration */}
               <div className="absolute -left-8 top-8 w-28 h-28 bg-purple-100 rotate-6 shadow-2xl hidden lg:block" style={{
                 clipPath: 'polygon(0 0, 100% 0, 100% 85%, 95% 90%, 0 90%)',
@@ -275,33 +245,14 @@ export default function TeachersPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center lg:order-2">
-                <div className="relative w-full" style={{ maxWidth: '510px' }}>
-                  {/* Softer laptop mockup */}
-                  <div className="relative">
-                    <div className="relative rounded-xl overflow-hidden shadow-lg bg-gray-900 p-1" style={{ aspectRatio: '510/350' }}>
-                      <div className="bg-white rounded-lg overflow-y-auto h-full">
-                        <Image
-                          src="/teacher_activity_view.png"
-                          alt="Teacher activity management view"
-                          width={800}
-                          height={500}
-                          className="w-full"
-                          quality={85}
-                          loading="lazy"
-                          sizes="(max-width: 640px) 100vw, 510px"
-                        />
-                      </div>
-                    </div>
-                    <div className="relative h-3 bg-gray-800 rounded-b-xl shadow-lg">
-                      <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-24 h-0.5 bg-gray-700 rounded-b"></div>
-                    </div>
-                  </div>
-                </div>
+                <LaptopFrame>
+                  <ActivitiesScreen />
+                </LaptopFrame>
               </div>
             </div>
 
             {/* Fine-Tune Your AI Tutor - Reversed */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center relative">
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,6fr)_minmax(0,4fr)] gap-12 lg:gap-16 items-center relative">
               {/* Sticky note decoration */}
               <div className="absolute -right-8 top-8 w-28 h-28 bg-pink-100 -rotate-6 shadow-2xl hidden lg:block lg:order-2" style={{
                 clipPath: 'polygon(0 0, 100% 0, 100% 85%, 95% 90%, 0 90%)',
@@ -316,33 +267,14 @@ export default function TeachersPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center order-2 lg:order-1">
-                <div className="relative w-full" style={{ maxWidth: '510px' }}>
-                  {/* Softer laptop mockup */}
-                  <div className="relative">
-                    <div className="relative rounded-xl overflow-hidden shadow-lg bg-gray-900 p-1" style={{ aspectRatio: '510/350' }}>
-                      <div className="bg-white rounded-lg overflow-y-auto h-full">
-                        <Image
-                          src="/teacher_finetuning_page.png"
-                          alt="Fine-tuning interface"
-                          width={800}
-                          height={500}
-                          className="w-full"
-                          quality={85}
-                          loading="lazy"
-                          sizes="(max-width: 640px) 100vw, 510px"
-                        />
-                      </div>
-                    </div>
-                    <div className="relative h-3 bg-gray-800 rounded-b-xl shadow-lg">
-                      <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-24 h-0.5 bg-gray-700 rounded-b"></div>
-                    </div>
-                  </div>
-                </div>
+                <LaptopFrame>
+                  <FineTuningScreen />
+                </LaptopFrame>
               </div>
             </div>
 
             {/* Track Individual Progress */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center relative">
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)] gap-12 lg:gap-16 items-center relative">
               {/* Sticky note decoration */}
               <div className="absolute -left-8 top-8 w-28 h-28 bg-green-100 rotate-6 shadow-2xl hidden lg:block" style={{
                 clipPath: 'polygon(0 0, 100% 0, 100% 85%, 95% 90%, 0 90%)',
@@ -357,33 +289,14 @@ export default function TeachersPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center lg:order-2">
-                <div className="relative w-full" style={{ maxWidth: '510px' }}>
-                  {/* Softer laptop mockup */}
-                  <div className="relative">
-                    <div className="relative rounded-xl overflow-hidden shadow-lg bg-gray-900 p-1" style={{ aspectRatio: '510/350' }}>
-                      <div className="bg-white rounded-lg overflow-y-auto h-full">
-                        <Image
-                          src="/teacher_seeing_an_individual_student's_performance_across_acrivities.png"
-                          alt="Individual student performance tracking"
-                          width={800}
-                          height={500}
-                          className="w-full"
-                          quality={85}
-                          loading="lazy"
-                          sizes="(max-width: 640px) 100vw, 510px"
-                        />
-                      </div>
-                    </div>
-                    <div className="relative h-3 bg-gray-800 rounded-b-xl shadow-lg">
-                      <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-24 h-0.5 bg-gray-700 rounded-b"></div>
-                    </div>
-                  </div>
-                </div>
+                <LaptopFrame>
+                  <StudentProgressScreen />
+                </LaptopFrame>
               </div>
             </div>
 
             {/* Analytics & Insights - Reversed */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center relative">
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,6fr)_minmax(0,4fr)] gap-12 lg:gap-16 items-center relative">
               {/* Sticky note decoration */}
               <div className="absolute -right-8 top-8 w-28 h-28 bg-purple-100 -rotate-6 shadow-2xl hidden lg:block lg:order-2" style={{
                 clipPath: 'polygon(0 0, 100% 0, 100% 85%, 95% 90%, 0 90%)',
@@ -398,28 +311,9 @@ export default function TeachersPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center order-2 lg:order-1">
-                <div className="relative w-full" style={{ maxWidth: '510px' }}>
-                  {/* Softer laptop mockup */}
-                  <div className="relative">
-                    <div className="relative rounded-xl overflow-hidden shadow-lg bg-gray-900 p-1" style={{ aspectRatio: '510/350' }}>
-                      <div className="bg-white rounded-lg overflow-y-auto h-full">
-                        <Image
-                          src="/teacher_analytics_page_with_student_scores_visible.png"
-                          alt="Teacher analytics"
-                          width={800}
-                          height={500}
-                          className="w-full"
-                          quality={85}
-                          loading="lazy"
-                          sizes="(max-width: 640px) 100vw, 510px"
-                        />
-                      </div>
-                    </div>
-                    <div className="relative h-3 bg-gray-800 rounded-b-xl shadow-lg">
-                      <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-24 h-0.5 bg-gray-700 rounded-b"></div>
-                    </div>
-                  </div>
-                </div>
+                <LaptopFrame>
+                  <AnalyticsScreen />
+                </LaptopFrame>
               </div>
             </div>
           </div>

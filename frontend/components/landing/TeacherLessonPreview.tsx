@@ -1,269 +1,324 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { Brain, CheckCircle2, FileText, Home } from 'lucide-react'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { Brain, Check, FileText, RotateCcw, Send } from 'lucide-react'
+import AreaGraph, { STRIP_COUNTS, type GraphState } from './AreaGraph'
+import { AppBar, Caret, Evaluated, Frac, Integral, Maths, Sup, TEACHER, V } from './demoUi'
+import { typeText, useDemoPlayer, type Frame } from './useDemoPlayer'
 
 /**
- * Lesson preview for the landing and For Students pages: a short student
- * chat that shows the lesson comes from the teacher's own plan and notes.
+ * Lesson preview for the landing and For Students pages: a curious student
+ * works through a calculus lesson that the teacher prepared.
  *
- * The greeting and game plan are visible straight away. The rest of the
- * conversation then plays once, and the visitor can answer the last question.
- * Every message keeps its space from the start, so the page never jumps.
+ * The student types each question, MathMentor answers a word at a time, and
+ * the graph keeps up with the conversation. The visitor answers the last one.
  */
 
-const GAME_PLAN = [
-  <>Find the midpoint of each class</>,
-  <>
-    Multiply each midpoint by its frequency (<Maths>fx</Maths>)
-  </>,
-  <>
-    Divide <Maths>Σfx</Maths> by <Maths>Σf</Maths> to get the mean
-  </>,
-  <>Explain why this mean is an estimate</>,
-]
+const PLAN = ['Estimate with strips', 'Make the strips thinner', 'Integrate to get it exactly', 'Explain why it works']
 
-const MARKS = ['10–20', '20–30', '30–40']
-const FREQUENCIES = [4, 10, 6]
-const ANSWERS = [10, 15, 20]
-const CORRECT_ANSWER = 15
-
-// Stages: 0 greeting and plan, 1 student reply, 2 typing, 3 tutor reply
-const LAST_STAGE = 3
-const STAGE_DELAYS_MS = [1800, 700, 1200]
-
-function Maths({ children }: { children: React.ReactNode }) {
-  return <span className="font-serif italic text-[1.05em] pr-[0.1em]">{children}</span>
+const ANSWERS = ['4', '8/3', '8']
+const CORRECT_ANSWER = '8/3'
+const FEEDBACK: Record<string, string> = {
+  '4': 'That is the height at x = 2. Put 2 into x³/3 instead.',
+  '8/3': 'Yes! 2³ ÷ 3 = 8/3. You found it and you know why it works.',
+  '8': 'So close. That is 2³, now divide it by 3.',
 }
+
+const X_SQUARED = (
+  <>
+    <V>x</V>
+    <Sup>2</Sup>
+  </>
+)
+const X_CUBED_OVER_3 = <Frac top={<><V>x</V><Sup>3</Sup></>} bottom="3" />
+
+// Tutor text is a list of words and formulas, revealed one after another
+type Message = { from: 'student'; text: string } | { from: 'tutor'; parts: React.ReactNode[] }
+
+const MESSAGES: Message[] = [
+  {
+    from: 'tutor',
+    parts: [
+      `Hi Millicent! ${TEACHER} prepared this lesson for you. We start with the area under`,
+      <Maths key="y"><V>y</V> = {X_SQUARED}</Maths>,
+      'from 0 to 3. Three strips give about 14.',
+    ],
+  },
+  { from: 'student', text: 'The strips poke out above the curve. Isn’t 14 too big?' },
+  { from: 'tutor', parts: ['Sharp eye, it is! Next in your teacher’s plan: watch the total as the strips get thinner.'] },
+  { from: 'student', text: 'It’s heading for 9! How do we land on it exactly?' },
+  {
+    from: 'tutor',
+    parts: [
+      'That is step 3 of the plan. We integrate:',
+      <Maths key="integral">
+        <Integral from="0" to="3" /> {X_SQUARED} <V>dx</V> = <Evaluated from="0" to="3">{X_CUBED_OVER_3}</Evaluated> = 9
+      </Maths>,
+    ],
+  },
+  { from: 'student', text: 'Wait, why does an area come from an antiderivative?' },
+  {
+    from: 'tutor',
+    parts: [
+      `${TEACHER} hoped you’d ask! Nudge the right edge by`,
+      <Maths key="dx"><V>dx</V>.</Maths>,
+      'The area grows by a sliver',
+      <Maths key="h">{X_SQUARED}</Maths>,
+      'tall, so its rate of change is',
+      <Maths key="r">{X_SQUARED}.</Maths>,
+      'The function with that derivative is',
+      <Maths key="a">{X_CUBED_OVER_3}.</Maths>,
+    ],
+  },
+  {
+    from: 'tutor',
+    parts: ['Your turn. What is the area from 0 to 2?'],
+  },
+]
+const QUESTION = MESSAGES.length - 1
+
+const WORD_MS = 48
+
+/** Splits text into words so each can fade in on its own. */
+const toWords = (parts: React.ReactNode[]) =>
+  parts.flatMap((part) => (typeof part === 'string' ? part.split(' ') : [part]))
+
+const readingTime = (index: number) => {
+  const message = MESSAGES[index]
+  return message.from === 'tutor' ? toWords(message.parts).length * (WORD_MS + 95) : 0
+}
+
+interface LessonState {
+  shown: number
+  draft: string
+  sending: boolean
+  thinking: boolean
+  step: number
+  graph: GraphState
+}
+
+const FRAMES: Frame<LessonState>[] = (() => {
+  const frames: Frame<LessonState>[] = []
+  let now: LessonState = {
+    shown: 1,
+    draft: '',
+    sending: false,
+    thinking: false,
+    step: 0,
+    graph: { mode: 'strips', strips: STRIP_COUNTS[0] },
+  }
+  const show = (change: Partial<LessonState>, hold: number) => {
+    now = { ...now, ...change }
+    frames.push({ state: now, hold })
+  }
+  const studentAsks = (index: number) => {
+    const { text } = MESSAGES[index] as { text: string }
+    const before = now
+    frames.push(...typeText(text, (draft) => ({ ...before, draft })))
+    show({ draft: text }, 380)
+    show({ sending: true }, 150)
+    show({ sending: false, draft: '', shown: index + 1 }, 550)
+    show({ thinking: true }, 1000)
+  }
+  const tutorSays = (index: number, change: Partial<LessonState> = {}) =>
+    show({ ...change, thinking: false, shown: index + 1 }, readingTime(index))
+
+  show({}, readingTime(0))
+  studentAsks(1)
+  tutorSays(2, { step: 1 })
+  for (const strips of STRIP_COUNTS.slice(1)) show({ graph: { mode: 'strips', strips } }, 850)
+  studentAsks(3)
+  tutorSays(4, { step: 2, graph: { mode: 'area' } })
+  show({}, 1300)
+  studentAsks(5)
+  tutorSays(6, { step: 3, graph: { mode: 'sliver' } })
+  show({}, 1200)
+  show({ thinking: true }, 800)
+  tutorSays(QUESTION, { graph: { mode: 'ask' } })
+  return frames
+})()
 
 function TutorAvatar() {
   return (
-    <div className="hidden sm:flex w-8 h-8 mt-1 flex-shrink-0 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 items-center justify-center shadow-md ring-2 ring-blue-100">
-      <Brain className="w-4 h-4 text-white" aria-hidden="true" />
-    </div>
+    <span className="mt-px flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-600 sm:h-6 sm:w-6">
+      <Brain className="h-2.5 w-2.5 text-white sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+    </span>
   )
 }
 
 export default function TeacherLessonPreview() {
-  const rootRef = useRef<HTMLDivElement>(null)
-  const [started, setStarted] = useState(false)
-  const [stage, setStage] = useState(0)
-  const [answer, setAnswer] = useState<number | null>(null)
+  const { ref, state, done, run, replay } = useDemoPlayer(FRAMES)
+  const [answer, setAnswer] = useState<string | null>(null)
+  const chatRef = useRef<HTMLDivElement>(null)
 
   const solved = answer === CORRECT_ANSWER
+  const step = solved ? PLAN.length : state.step
 
-  // Start when the preview scrolls into view. Skip the playback entirely for
-  // visitors who ask for reduced motion.
+  // Follow the conversation. This scrolls the chat only, never the page.
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setStage(LAST_STAGE)
-      return
-    }
-    const root = rootRef.current
-    if (!root || !('IntersectionObserver' in window)) {
-      setStarted(true)
-      return
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setStarted(true)
-          observer.disconnect()
-        }
-      },
-      { threshold: 0.3 }
-    )
-    observer.observe(root)
-    return () => observer.disconnect()
-  }, [])
+    const chat = chatRef.current
+    chat?.scrollTo({ top: chat.scrollHeight, behavior: 'smooth' })
+  }, [state.shown, state.thinking, answer])
 
-  useEffect(() => {
-    if (!started || stage >= LAST_STAGE) return
-    const timer = setTimeout(() => setStage((s) => s + 1), STAGE_DELAYS_MS[stage])
-    return () => clearTimeout(timer)
-  }, [started, stage])
-
-  const reveal = (visible: boolean) =>
-    `transition-all duration-500 ease-out motion-reduce:transition-none ${
-      visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
-    }`
-
-  // Index of the plan step the chat is on, or -1 before it starts
-  const currentStep = stage < LAST_STAGE ? -1 : solved ? 1 : 0
+  const startAgain = () => {
+    setAnswer(null)
+    replay()
+  }
 
   return (
     <div
-      ref={rootRef}
+      ref={ref}
       role="group"
-      aria-label="Example lesson: MathMentor teaching from a teacher's plan"
-      className="bg-gradient-to-b from-white to-slate-50 text-left"
+      aria-label="Example lesson: a student asks MathMentor why integration gives the area under a curve"
+      className="flex h-full flex-col bg-white text-left"
     >
-      {/* Header */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-200 bg-white">
-        <Home className="w-4 h-4 flex-shrink-0 text-slate-500" aria-hidden="true" />
-        <div className="flex-1 min-w-0 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-          <span className="text-sm sm:text-base font-bold tracking-tight text-slate-900">Mean of Grouped Data</span>
-          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-            Planned by your teacher
-          </span>
-        </div>
-      </div>
+      <AppBar title="Area Under a Curve" badge={`Prepared by ${TEACHER}`} />
 
-      <div className="px-3 sm:px-5 py-4 sm:py-5 space-y-4">
-        {/* Greeting and the teacher's game plan */}
-        <div className="flex items-start gap-3">
-          <TutorAvatar />
-          <div className="flex-1 min-w-0 sm:mr-8">
-            <div className="mb-1 ml-1 text-xs font-semibold text-slate-600">MathMentor</div>
-            <div className="rounded-2xl rounded-tl-sm border border-slate-200 bg-white p-4 shadow-md">
-              <p className="text-sm leading-relaxed text-slate-700">
-                Hi Millicent! <strong className="font-semibold text-slate-900">Your teacher has planned this lesson</strong>{' '}
-                on the mean of grouped data, and this is our game plan:
-              </p>
-              <div className="mt-3 overflow-hidden rounded-xl border border-slate-300">
-                <div className="flex items-center gap-2 bg-slate-900 px-3 py-2 text-white">
-                  <FileText className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-                  <span className="text-xs sm:text-[13px] font-semibold">Your teacher&apos;s lesson plan</span>
-                </div>
-                <ol className="p-1.5">
-                  {GAME_PLAN.map((step, index) => {
-                    const done = index < currentStep
-                    const active = index === currentStep
-                    return (
-                      <li
-                        key={index}
-                        aria-current={active ? 'step' : undefined}
-                        className={`flex items-start gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-5 transition-colors duration-500 ${
-                          active ? 'bg-blue-50 text-slate-900' : 'text-slate-700'
-                        }`}
-                      >
-                        {done ? (
-                          <CheckCircle2 className="w-5 h-5 flex-shrink-0 text-green-600" aria-label="Done" />
-                        ) : (
-                          <span
-                            className={`flex w-5 h-5 flex-shrink-0 items-center justify-center rounded-full text-[11px] font-semibold transition-colors duration-500 ${
-                              active ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-700'
-                            }`}
-                          >
-                            {index + 1}
-                          </span>
-                        )}
-                        <span>{step}</span>
-                      </li>
-                    )
-                  })}
-                </ol>
-              </div>
-            </div>
+      <div className="flex min-h-0 flex-1">
+        {/* The teacher's plan, and the graph being discussed */}
+        <div className="flex w-[36%] flex-shrink-0 flex-col gap-1.5 border-r border-slate-200 bg-slate-50 sm:gap-2">
+          <div className="flex items-center gap-1.5 bg-slate-900 px-2 py-1.5 text-[9px] font-semibold leading-tight text-white sm:px-3 sm:text-[11px]">
+            <FileText className="hidden h-3 w-3 flex-shrink-0 sm:block" aria-hidden="true" />
+            Your teacher’s lesson plan
           </div>
-        </div>
-
-        {/* Student reply */}
-        <div className={`flex items-start justify-end gap-3 ${reveal(stage >= 1)}`}>
-          <div className="rounded-2xl rounded-tr-sm bg-gradient-to-br from-blue-600 to-blue-700 px-4 py-2.5 shadow-md shadow-blue-500/20">
-            <p className="text-sm text-white">I am ready</p>
-          </div>
-          <div className="hidden sm:flex w-8 h-8 mt-1 flex-shrink-0 rounded-full bg-gradient-to-br from-slate-600 to-slate-700 items-center justify-center shadow-md ring-2 ring-slate-100">
-            <span className="text-xs font-semibold text-white">M</span>
-          </div>
-        </div>
-
-        {/* First step, taught from the teacher's notes */}
-        <div className={`flex items-start gap-3 ${reveal(stage >= 2)}`}>
-          <TutorAvatar />
-          <div className="grid flex-1 min-w-0 sm:mr-8">
-            <div
-              aria-hidden="true"
-              className={`[grid-area:1/1] self-start justify-self-start flex gap-1.5 rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-4 py-3.5 shadow-md transition-opacity duration-200 ${
-                stage === 2 ? 'opacity-100' : 'opacity-0'
-              }`}
-            >
-              {[0, 150, 300].map((delay) => (
+          <ol className="hidden space-y-0.5 px-2 sm:block">
+            {PLAN.map((label, index) => (
+              <li
+                key={label}
+                aria-current={index === step ? 'step' : undefined}
+                className={`flex items-center gap-1.5 rounded-md px-1 py-[3px] text-[11px] leading-tight transition-colors duration-500 ${
+                  index === step ? 'bg-blue-100/70 text-slate-900' : 'text-slate-600'
+                }`}
+              >
                 <span
-                  key={delay}
-                  className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce motion-reduce:animate-none"
-                  style={{ animationDelay: `${delay}ms` }}
-                />
-              ))}
-            </div>
-
-            <div
-              className={`[grid-area:1/1] rounded-2xl rounded-tl-sm border border-slate-200 bg-white p-4 shadow-md ${
-                stage >= LAST_STAGE ? '' : 'invisible'
-              } ${reveal(stage >= LAST_STAGE)}`}
-            >
-              <p className="text-sm leading-relaxed text-slate-700">
-                Great! We start with <strong className="font-semibold text-slate-900">step 1</strong>, using this table
-                from your teacher&apos;s notes. Which midpoint is missing?
-              </p>
-              <table className="mt-3 w-full table-fixed border-collapse text-center text-[13px] text-slate-700">
-                <tbody>
-                  <tr className="border-b border-slate-200">
-                    <th scope="row" className="w-[34%] py-1.5 text-left font-medium">Marks</th>
-                    {MARKS.map((range) => (
-                      <td key={range} className="py-1.5">{range}</td>
-                    ))}
-                  </tr>
-                  <tr className="border-b border-slate-200">
-                    <th scope="row" className="py-1.5 text-left font-medium">
-                      Students (<Maths>f</Maths>)
-                    </th>
-                    {FREQUENCIES.map((frequency) => (
-                      <td key={frequency} className="py-1.5">{frequency}</td>
-                    ))}
-                  </tr>
-                  <tr>
-                    <th scope="row" className="py-1.5 text-left font-medium">
-                      Midpoint (<Maths>x</Maths>)
-                    </th>
-                    <td className={`py-1.5 font-semibold ${solved ? 'text-green-700' : 'text-blue-700'}`}>
-                      {solved ? CORRECT_ANSWER : '?'}
-                    </td>
-                    <td className="py-1.5">25</td>
-                    <td className="py-1.5">35</td>
-                  </tr>
-                </tbody>
-              </table>
-
-              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-                <div className="flex gap-2">
-                  {ANSWERS.map((option) => {
-                    const chosen = answer === option
-                    const right = option === CORRECT_ANSWER
-                    return (
-                      <button
-                        key={option}
-                        type="button"
-                        onClick={() => setAnswer(option)}
-                        disabled={solved}
-                        aria-pressed={chosen}
-                        className={`min-w-[48px] rounded-lg border px-3 py-2 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 ${
-                          chosen && right
-                            ? 'border-green-600 bg-green-600 text-white'
-                            : chosen
-                              ? 'border-amber-500 bg-amber-50 text-amber-900'
-                              : solved
-                                ? 'border-slate-200 bg-white text-slate-400'
-                                : 'border-slate-300 bg-white text-slate-900 hover:border-blue-500 hover:bg-blue-50'
-                        }`}
-                      >
-                        {option}
-                      </button>
-                    )
-                  })}
-                </div>
-                <p
-                  aria-live="polite"
-                  className="min-h-[40px] flex-1 basis-[180px] flex items-center text-[13px] leading-5 text-slate-600"
+                  className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full text-[9px] font-semibold transition-colors duration-500 ${
+                    index < step
+                      ? 'bg-green-600 text-white'
+                      : index === step
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-slate-200 text-slate-700'
+                  }`}
                 >
-                  {answer === null
-                    ? 'Pick an answer'
-                    : solved
-                      ? 'Yes, (10 + 20) ÷ 2 = 15. On to step 2 of your teacher’s plan.'
-                      : 'Almost. Add 10 and 20, then divide by 2.'}
-                </p>
+                  {index < step ? <Check className="h-2.5 w-2.5" strokeWidth={3} aria-label="Done" /> : index + 1}
+                </span>
+                {label}
+              </li>
+            ))}
+          </ol>
+          <AreaGraph graph={state.graph} solved={solved} />
+        </div>
+
+        {/* The conversation */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div
+            ref={chatRef}
+            className="scrollbar-hide min-h-0 flex-1 space-y-2.5 overflow-y-auto px-2.5 py-2.5 text-[11px] leading-[1.5] sm:space-y-3.5 sm:px-4 sm:py-3.5 sm:text-[13px]"
+          >
+            {MESSAGES.slice(0, state.shown).map((message, index) =>
+              message.from === 'student' ? (
+                <div key={`${run}-${index}`} className="demo-send flex justify-end">
+                  <span className="max-w-[88%] rounded-2xl rounded-br-md bg-blue-600 px-2.5 py-1.5 text-white sm:px-3 sm:py-2">
+                    {message.text}
+                  </span>
+                </div>
+              ) : (
+                <div key={`${run}-${index}`} className="flex gap-1.5 text-slate-800 sm:gap-2.5">
+                  <TutorAvatar />
+                  <div className="min-w-0 flex-1">
+                    {toWords(message.parts).map((word, n) => (
+                      <Fragment key={n}>
+                        <span className="demo-word" style={{ animationDelay: `${n * WORD_MS}ms` }}>
+                          {word}
+                        </span>{' '}
+                      </Fragment>
+                    ))}
+                    {index === QUESTION && (
+                      <div className="demo-rise mt-1.5 sm:mt-2" style={{ animationDelay: '450ms' }}>
+                        <div className="flex gap-1.5 sm:gap-2">
+                          {ANSWERS.map((option) => {
+                            const chosen = answer === option
+                            return (
+                              <button
+                                key={option}
+                                type="button"
+                                onClick={() => setAnswer(option)}
+                                disabled={solved}
+                                aria-pressed={chosen}
+                                className={`min-w-[38px] rounded-md border px-2 py-1 font-semibold transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 sm:min-w-[48px] sm:rounded-lg sm:py-1.5 ${
+                                  chosen && solved
+                                    ? 'border-green-600 bg-green-600 text-white'
+                                    : chosen
+                                      ? 'border-amber-500 bg-amber-50 text-amber-900'
+                                      : solved
+                                        ? 'border-slate-200 text-slate-400'
+                                        : 'border-slate-300 text-slate-900 hover:border-blue-500 hover:bg-blue-50'
+                                }`}
+                              >
+                                {option}
+                              </button>
+                            )
+                          })}
+                        </div>
+                        <p aria-live="polite" className="mt-1.5 min-h-[3em] text-slate-600">
+                          {answer ? FEEDBACK[answer] : 'Pick an answer'}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )
+            )}
+
+            {state.thinking && (
+              <div className="demo-rise flex items-center gap-1.5 sm:gap-2.5">
+                <TutorAvatar />
+                <span className="flex gap-1" aria-hidden="true">
+                  {[0, 160, 320].map((delay) => (
+                    <span key={delay} className="demo-dot h-1.5 w-1.5 rounded-full bg-slate-400" style={{ animationDelay: `${delay}ms` }} />
+                  ))}
+                </span>
               </div>
-            </div>
+            )}
+          </div>
+
+          {/* The student's message box */}
+          <div className="flex flex-shrink-0 items-center gap-1.5 border-t border-slate-200 p-1.5 sm:gap-2 sm:p-2.5">
+            {done ? (
+              <button
+                type="button"
+                onClick={startAgain}
+                className="mx-auto flex items-center gap-1.5 rounded-md px-3 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:text-xs sm:leading-[22px]"
+              >
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                Replay the lesson
+              </button>
+            ) : (
+              <>
+                <div
+                  aria-hidden="true"
+                  className={`flex h-6 min-w-0 flex-1 items-center justify-end overflow-hidden rounded-md border px-2 text-[11px] transition-colors duration-200 sm:h-[30px] sm:rounded-lg sm:px-3 sm:text-xs ${
+                    state.draft ? 'border-blue-400 ring-2 ring-blue-100' : 'border-slate-300'
+                  }`}
+                >
+                  {/* Sits left while short, and keeps the caret in view once long */}
+                  <span className="min-w-full flex-shrink-0 whitespace-pre">
+                    {state.draft ? (
+                      <span className="text-slate-900">{state.draft}<Caret /></span>
+                    ) : (
+                      <span className="text-slate-400">Ask a math question...</span>
+                    )}
+                  </span>
+                </div>
+                <span
+                  aria-hidden="true"
+                  className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-white transition-all duration-150 sm:h-[30px] sm:w-[30px] sm:rounded-lg ${
+                    state.draft ? 'bg-blue-600' : 'bg-slate-300'
+                  } ${state.sending ? 'scale-90 bg-blue-800' : ''}`}
+                >
+                  <Send className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                </span>
+              </>
+            )}
           </div>
         </div>
       </div>

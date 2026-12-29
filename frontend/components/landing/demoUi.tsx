@@ -1,0 +1,163 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { ChevronDown, Home, Share2, User } from 'lucide-react'
+
+/** Text typeset like KaTeX, using the KaTeX fonts the app already loads. */
+export function Maths({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="whitespace-nowrap text-[1.12em] leading-none" style={{ fontFamily: 'KaTeX_Main, Georgia, serif' }}>
+      {children}
+    </span>
+  )
+}
+
+/** An italic variable inside <Maths>. */
+export function V({ children }: { children: React.ReactNode }) {
+  return <span style={{ fontFamily: 'KaTeX_Math, Georgia, serif', fontStyle: 'italic' }}>{children}</span>
+}
+
+export function Sup({ children }: { children: React.ReactNode }) {
+  return <sup className="top-[-0.45em] text-[0.7em]">{children}</sup>
+}
+
+export function Frac({ top, bottom }: { top: React.ReactNode; bottom: React.ReactNode }) {
+  return (
+    <span className="mx-[0.15em] inline-flex flex-col items-center align-middle text-[0.88em] leading-[1.15]">
+      <span className="border-b border-current px-[0.15em]">{top}</span>
+      <span className="px-[0.15em]">{bottom}</span>
+    </span>
+  )
+}
+
+/** A tall sign with small limits beside it, for integrals and brackets. */
+function WithLimits({ sign, from, to, slant }: { sign: React.ReactNode; from: string; to: string; slant?: boolean }) {
+  return (
+    <span className="inline-flex items-center align-middle">
+      {sign}
+      <span className="flex flex-col justify-between self-stretch py-[0.1em] text-[0.65em] leading-none">
+        {/* An integral sign leans right, so its top limit sits further out */}
+        <span className={slant ? 'pl-[0.75em]' : ''}>{to}</span>
+        <span>{from}</span>
+      </span>
+    </span>
+  )
+}
+
+export function Integral({ from, to }: { from: string; to: string }) {
+  return (
+    <WithLimits
+      slant
+      from={from}
+      to={to}
+      sign={<span className="text-[1.05em] leading-[2.1]" style={{ fontFamily: 'KaTeX_Size2, Georgia, serif' }}>∫</span>}
+    />
+  )
+}
+
+export function Evaluated({ children, from, to }: { children: React.ReactNode; from: string; to: string }) {
+  return (
+    <WithLimits
+      from={from}
+      to={to}
+      sign={
+        <>
+          <span style={{ fontFamily: 'KaTeX_Size2, Georgia, serif' }}>[</span>
+          {children}
+          <span style={{ fontFamily: 'KaTeX_Size2, Georgia, serif' }}>]</span>
+        </>
+      }
+    />
+  )
+}
+
+export function Caret() {
+  return <span aria-hidden="true" className="demo-caret ml-px inline-block h-[1.1em] w-[1.5px] translate-y-[0.2em] bg-blue-600" />
+}
+
+/** The app's top bar. */
+export function AppBar({ title, user, badge }: { title?: string; user?: string; badge?: string }) {
+  return (
+    <div className="flex h-7 flex-shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-2.5 text-[10px] text-slate-700 sm:h-9 sm:px-3.5 sm:text-xs">
+      <span className="flex items-center gap-1.5 sm:min-w-[84px]">
+        <Home className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+        <span className="hidden sm:inline">Home</span>
+      </span>
+      <span className="min-w-0 flex-1 truncate text-center font-semibold text-slate-900">{title}</span>
+      <span className="flex items-center justify-end gap-1.5 whitespace-nowrap sm:min-w-[84px]">
+        {badge && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium sm:text-[10px]">{badge}</span>}
+        {user && (
+          <>
+            <User className="h-3 w-3 text-slate-500" aria-hidden="true" />
+            {user}
+            <ChevronDown className="h-3 w-3 text-slate-400" aria-hidden="true" />
+          </>
+        )}
+      </span>
+    </div>
+  )
+}
+
+export const TEACHER = 'Ms. Achieng'
+export const JOIN_CODE = '7C4E9A'
+export const CLASS_NAME = 'Calculus: Area and Integrals'
+
+/** The classroom tabs a teacher sees. */
+export function TeacherTabs({ active }: { active: 'Activities' | 'Fine-Tuning' | 'Analytics' }) {
+  return (
+    <div className="flex h-6 flex-shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-2.5 text-[10px] text-slate-600 sm:h-8 sm:gap-5 sm:px-3.5 sm:text-[11px]">
+      {['Activities', 'Fine-Tuning', 'Analytics'].map((tab) => (
+        <span
+          key={tab}
+          className={`flex h-full items-center border-b-2 ${
+            tab === active ? 'border-slate-900 font-medium text-slate-900' : 'border-transparent'
+          }`}
+        >
+          {tab}
+        </span>
+      ))}
+      <span className="ml-auto flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[9px] sm:text-[10px]">
+        <span className="hidden sm:inline">Join Code:</span>
+        <strong className="font-semibold">{JOIN_CODE}</strong>
+        <Share2 className="h-2.5 w-2.5" aria-hidden="true" />
+      </span>
+    </div>
+  )
+}
+
+// The widths these screens are drawn for, with phone and larger text sizes
+const PHONE_WIDTH = 400
+const FULL_WIDTH = 560
+
+/**
+ * Wraps a whole demo screen. On a smaller laptop the screen shrinks as one
+ * piece, so nothing is cut off. Its text is described once for screen readers.
+ */
+export function Screen({ label, children }: { label: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(1)
+
+  useEffect(() => {
+    const box = ref.current
+    if (!box || !('ResizeObserver' in window)) return
+    const observer = new ResizeObserver(() => {
+      const drawnFor = window.matchMedia('(min-width: 640px)').matches ? FULL_WIDTH : PHONE_WIDTH
+      setScale(Math.min(1, box.clientWidth / drawnFor))
+    })
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <div ref={ref} className="h-full overflow-hidden">
+      <div
+        role="img"
+        aria-label={label}
+        className="flex origin-top-left select-none flex-col bg-slate-50 text-left leading-snug text-slate-700"
+        style={{ width: `${100 / scale}%`, height: `${100 / scale}%`, transform: `scale(${scale})` }}
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
