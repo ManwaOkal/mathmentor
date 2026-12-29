@@ -149,7 +149,7 @@ function HomeContent() {
               </div>
             </div>
 
-            {/* Right: lesson chat showing the teacher's plan */}
+            {/* Right: a lesson that a teacher prepared */}
             <DeviceFrame maxWidth={720}>
               <StudentDemo start="lesson" lesson="coaster" />
             </DeviceFrame>

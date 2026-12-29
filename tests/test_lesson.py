@@ -1,4 +1,4 @@
-"""Tests for lesson plans, graphs and answer choices. Uses a fake database and tutor."""
+"""Tests for lesson plans, pictures and answer choices. Uses a fake database and tutor."""
 import copy
 import sys
 from pathlib import Path
@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from api.routers import student, teacher  # noqa: E402
 from tutoring.lesson import (  # noqa: E402
-    clamp_step, clean_choices, clean_graph, clean_steps, lesson_instructions, make_plan, read_plan, split_reply,
+    clamp_step, clean_choices, clean_diagram, clean_graph, clean_steps, lesson_instructions, make_plan, read_plan, split_reply,
 )
 
 PLAN = make_plan(['Estimate with strips', 'Make strips thinner', 'Integrate'], by_teacher=True)
@@ -51,6 +51,7 @@ def test_reply_is_separated_from_its_block():
     assert lesson == {
         'lesson_step': 1,
         'graph': {'fn': 'x^2', 'from': 0, 'to': 3, 'shade': [0, 3], 'strips': 6},
+        'diagram': None,
         'choices': ['4', '8/3'],
     }
 
@@ -61,7 +62,7 @@ def test_reply_is_separated_from_its_block():
 def test_reply_survives_a_missing_or_broken_block(reply):
     text, lesson = split_reply(reply, PLAN, 1)
     assert text == 'Just words.'
-    assert lesson == {'lesson_step': 1, 'graph': None, 'choices': None}
+    assert lesson == {'lesson_step': 1, 'graph': None, 'diagram': None, 'choices': None}
 
 
 @pytest.mark.parametrize('proposed, current, expected', [
@@ -87,6 +88,43 @@ def test_unusable_graphs_are_dropped(graph):
 def test_bad_graph_details_are_dropped_but_the_graph_is_kept():
     graph = {'fn': '2sin(x)', 'from': 0, 'to': 3, 'shade': [2, 9], 'strips': 5000, 'show_total': True, 'colour': 'red'}
     assert clean_graph(graph) == {'fn': '2sin(x)', 'from': 0, 'to': 3}
+
+
+def test_several_curves_can_be_compared():
+    graph = {'fn': 'exp(-x^2)', 'from': -3, 'to': 4, 'label': 'before', 'also': [{'fn': 'exp(-(x-1)^2)', 'label': 'after'}, {'fn': 'hack(x)'}, {'fn': 'x'}, {'fn': 'x^3'}]}
+    assert clean_graph(graph) == {**graph, 'also': [{'fn': 'exp(-(x-1)^2)', 'label': 'after'}, {'fn': 'x'}]}
+
+
+TRIANGLE = {'type': 'shape', 'points': {'A': [0, 0], 'B': [4, 0], 'C': [0, 3]}, 'sides': [['A', 'B', '4'], ['A', 'C', 3], ['B', 'C']], 'right_angle': 'A'}
+
+
+def test_diagrams_that_can_be_drawn():
+    assert clean_diagram({'type': 'flow', 'boxes': ['Prior', 'See  data', 'Posterior'], 'color': 'red'}) == {'type': 'flow', 'boxes': ['Prior', 'See data', 'Posterior']}
+    bars = {'type': 'bars', 'title': 'Heads', 'labels': [0, 1, 2], 'values': [0.25, 0.5, 0.25]}
+    assert clean_diagram(bars) == {**bars, 'labels': ['0', '1', '2']}
+    line = {'type': 'line', 'from': -5, 'to': 5, 'marks': [{'at': 2, 'label': 'x'}, {'at': 90}, {'at': 0}], 'shade': [2, 5]}
+    assert clean_diagram(line) == {**line, 'marks': [{'at': 2, 'label': 'x'}, {'at': 0}]}
+    assert clean_diagram(TRIANGLE) == {**TRIANGLE, 'sides': [{'ends': ['A', 'B'], 'label': '4'}, {'ends': ['A', 'C'], 'label': '3'}, {'ends': ['B', 'C']}]}
+    circle = {'type': 'shape', 'points': {'O': [0, 0]}, 'circle': {'center': 'O', 'radius': 3}}
+    assert clean_diagram(circle) == circle
+
+
+@pytest.mark.parametrize('diagram', [
+    None, [], 'flow', {}, {'type': ['flow']}, {'type': 'photo'}, {'type': 'flow'}, {'type': 'flow', 'boxes': ['One']}, {'type': 'flow', 'boxes': ['One', '\\frac']},
+    {'type': 'flow', 'boxes': 'ab'}, {'type': 'bars', 'labels': ['a', 'b'], 'values': [1]}, {'type': 'bars', 'labels': ['a', 'b'], 'values': [1, -1]},
+    {'type': 'bars', 'labels': ['a', 'b'], 'values': [0, 0]}, {'type': 'bars', 'labels': ['a', 'b'], 'values': [1, 'x']}, {'type': 'line', 'from': 0, 'to': 5},
+    {'type': 'line', 'from': 5, 'to': 0, 'shade': [1, 2]}, {**TRIANGLE, 'points': []}, {**TRIANGLE, 'points': {'A': [0, 0]}}, {**TRIANGLE, 'sides': []},
+    {**TRIANGLE, 'sides': [['A', 'A']]}, {**TRIANGLE, 'sides': [[{}, 'B']]}, {**TRIANGLE, 'points': {'A': [0, 0], 'B': [4, None]}},
+    {'type': 'shape', 'points': {'O': [0, 0]}, 'circle': {'center': 'O', 'radius': 0}}, {'type': 'shape', 'points': {'O': [0, 0]}, 'circle': {'center': [], 'radius': 1}},
+])
+def test_diagrams_that_cannot_be_drawn_are_dropped(diagram):
+    assert clean_diagram(diagram) is None
+
+
+def test_a_lost_student_gets_a_picture_and_the_basics():
+    for plan in (PLAN, None):
+        told = lesson_instructions(plan, 0)
+        assert 'IF THE STUDENT IS LOST' in told and 'Always add one when the student asks for a picture' in told
 
 
 def test_choices():

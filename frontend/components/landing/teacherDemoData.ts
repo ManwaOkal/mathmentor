@@ -107,11 +107,11 @@ export const ROOMS: Room[] = [
         id: 'coaster',
         title: COASTER_LESSON.title,
         topic: 'Derivatives',
-        about: 'Slide two points together and discover the derivative.',
+        about: 'Use the sign of the slope to tell when a ride goes up or down.',
         level: 'Intermediate',
         plan: COASTER_LESSON.plan,
         score: 90,
-        feedback: 'She explained in her own words why the slope settles on one value. She sometimes gives the height when asked for the slope, so ask for both.',
+        feedback: 'She explained why the slope is 0 at the top of a hill, and what its sign means on each side. She sometimes gives the height when asked for the slope, so ask for both.',
       },
       {
         id: 'chain',

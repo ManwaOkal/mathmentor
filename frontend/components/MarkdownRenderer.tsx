@@ -5,6 +5,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
+import { prepareMath } from '@/lib/chatMath'
 import { rehypeRevealWords } from '@/lib/rehypeRevealWords'
 
 interface MarkdownRendererProps {
@@ -14,159 +15,9 @@ interface MarkdownRendererProps {
   reveal?: boolean
 }
 
-/**
- * Enhanced LaTeX preprocessor with better pattern matching
- */
-function preprocessLatex(content: string): string {
-  if (!content.trim()) return content
-  
-  // First, protect complete math expressions to avoid breaking them
-  // Temporarily replace complete expressions with placeholders
-  const completeMathExpressions: string[] = []
-  content = content.replace(/\$\$[\s\S]*?\$\$/g, (match) => {
-    completeMathExpressions.push(match)
-    return `__COMPLETE_BLOCK_MATH_${completeMathExpressions.length - 1}__`
-  })
-  content = content.replace(/\$[^$\n]+\$/g, (match) => {
-    completeMathExpressions.push(match)
-    return `__COMPLETE_INLINE_MATH_${completeMathExpressions.length - 1}__`
-  })
-  
-  // Now fix incomplete math expressions (missing closing $)
-  // This handles cases like "$x - y" that should be "$x - y$"
-  content = content.replace(/\$([a-zA-Z0-9_+\-*/=(){}[\]\s\\]+?)(?=\s|$|\.|,|;|:|\)|\(|\n|and|or|the|a|an)/g, (match, mathContent) => {
-    const trimmed = mathContent.trim()
-    
-    // Only fix if it looks like math:
-    // - Contains letters (variables) AND operators (like "x - y", "3x+2y=8")
-    // - OR single letter variable (like "x")
-    // - OR starts with letter followed by operator (like "x -")
-    // Avoid matching currency like "$5" by requiring letters or operators
-    if (trimmed && (
-      (/[a-zA-Z]/.test(trimmed) && /[\-+*/=]/.test(trimmed)) || // variable with operator
-      /^[a-zA-Z]$/.test(trimmed) || // single variable
-      /^[a-zA-Z]\s*[-+*/=]/.test(trimmed) || // variable followed by operator
-      (/^[0-9]/.test(trimmed) && /[a-zA-Z+\-*/=]/.test(trimmed)) // starts with number but has letters/operators
-    )) {
-      return `$${trimmed}$`
-    }
-    return match
-  })
-  
-  // Restore complete math expressions
-  content = content.replace(/__COMPLETE_BLOCK_MATH_(\d+)__/g, (_, index) => {
-    return completeMathExpressions[parseInt(index)] || ''
-  })
-  content = content.replace(/__COMPLETE_INLINE_MATH_(\d+)__/g, (_, index) => {
-    return completeMathExpressions[parseInt(index)] || ''
-  })
-  
-  // Track replacements to avoid circular processing
-  const replacements: Array<{ pattern: RegExp, replacement: string | ((match: string, ...args: any[]) => string) }> = [
-    // Protect already wrapped math expressions first
-    { pattern: /\$\$[\s\S]*?\$\$/g, replacement: (match) => `__BLOCK_MATH__${btoa(match)}__END__` },
-    { pattern: /\$[^$\n]+\$/g, replacement: (match) => `__INLINE_MATH__${btoa(match)}__END__` },
-    
-    // Protect code blocks
-    { pattern: /```[\s\S]*?```/g, replacement: (match) => `__CODE_BLOCK__${btoa(match)}__END__` },
-    { pattern: /`[^`]+`/g, replacement: (match) => `__INLINE_CODE__${btoa(match)}__END__` },
-    
-    // Matrix sizes (m×n, n×p, etc.) - handle Unicode × symbol
-    { pattern: /\b([a-zA-Z])\s*×\s*([a-zA-Z])\b/g, replacement: '$$1 \\times $2$' },
-    { pattern: /\b(\d+)\s*×\s*(\d+)\b/g, replacement: '$$1 \\times $2$' },
-    
-    // Handle \times without delimiters (from backend) - wrap in $ delimiters
-    { pattern: /(?<!\$)(\d+)\\times(\d+)(?!\$)/g, replacement: '$$1\\times$2$' },
-    { pattern: /(?<!\$)([A-Za-z])\\times([A-Za-z])(?!\$)/g, replacement: '$$1\\times$2$' },
-    { pattern: /(?<!\$)(\d+)\\times([A-Za-z])(?!\$)/g, replacement: '$$1\\times$2$' },
-    { pattern: /(?<!\$)([A-Za-z])\\times(\d+)(?!\$)/g, replacement: '$$1\\times$2$' },
-    // More general pattern for \times in context
-    { pattern: /(?<!\$)([^\s$]+)\\times([^\s$]+)(?=\s|$|\.|,|;|:|\))(?!\$)/g, replacement: '$$1\\times$2$' },
-    
-    // Matrix declarations like "A = [1 2; 3 4]"
-    { pattern: /([A-Z])\s*=\s*\[([^\]]+)\]/g, replacement: '$$1 = \\begin{bmatrix} $2 \\end{bmatrix}$' },
-    
-    // Matrix element notation like a_{ij}, c_{11}
-    { pattern: /\b([a-z])_\{(\d+)(\d+)\}\b/g, replacement: '$$1_{$2$3}$' },
-    
-    // Summation notation
-    { pattern: /c_\{ij\}=\s*∑_\{k=1\}^n\s*a_\{ik\}⋅b_\{kj\}/g, replacement: '$$c_{ij} = \sum_{k=1}^{n} a_{ik} \cdot b_{kj}$$' },
-    
-    // Multiplication expressions like AB, BA
-    { pattern: /\b([A-Z])([A-Z])\b/g, replacement: (match, a, b) => {
-      // Only replace if likely to be matrix multiplication (two consecutive capital letters)
-      return a === a.toUpperCase() && b === b.toUpperCase() ? `$${a}${b}$` : match
-    }},
-    
-    // Single capital letters that are likely matrices
-    { pattern: /\b(Matrix|matrix|Let|Given|Consider|For)\s+([A-Z])\b/g, replacement: '$1 $${2}$' },
-  ]
-
-  let processed = content
-  
-  // Apply all replacements
-  replacements.forEach(({ pattern, replacement }) => {
-    processed = processed.replace(pattern, replacement as any)
-  })
-  
-  // Restore protected content
-  processed = processed.replace(/__BLOCK_MATH__([A-Za-z0-9+/=]+)__END__/g, (_, encoded) => {
-    try {
-      return atob(encoded)
-    } catch {
-      return `$$${encoded}$$`
-    }
-  })
-  
-  processed = processed.replace(/__INLINE_MATH__([A-Za-z0-9+/=]+)__END__/g, (_, encoded) => {
-    try {
-      return atob(encoded)
-    } catch {
-      return `$${encoded}$`
-    }
-  })
-  
-  processed = processed.replace(/__CODE_BLOCK__([A-Za-z0-9+/=]+)__END__/g, (_, encoded) => {
-    try {
-      return atob(encoded)
-    } catch {
-      return `\`\`\`\n${encoded}\n\`\`\``
-    }
-  })
-  
-  processed = processed.replace(/__INLINE_CODE__([A-Za-z0-9+/=]+)__END__/g, (_, encoded) => {
-    try {
-      return atob(encoded)
-    } catch {
-      return `\`${encoded}\``
-    }
-  })
-  
-  return processed
-}
-
-/**
- * Clean content by fixing common LaTeX issues
- */
-function cleanContent(content: string): string {
-  return content
-    // Fix broken matrix representations
-    .replace(/\$1\$\s*([^$]+)\s*\$1\$/g, '$$\\begin{bmatrix} $1 \\end{bmatrix}$$')
-    // Fix missing LaTeX commands
-    .replace(/\\begin\{bmatrix\}([^}]+)\\\\([^}]+)\\end\{bmatrix\}/g, '\\begin{bmatrix} $1 \\\\ $2 \\end{bmatrix}')
-    // Normalize multiplication dots
-    .replace(/⋅/g, '\\cdot')
-    .replace(/×/g, '\\times')
-    // Fix summation notation
-    .replace(/∑_\{([^}]+)\}\^\{([^}]+)\}/g, '\\sum_{$1}^{$2}')
-}
-
 const MarkdownRenderer: React.FC<MarkdownRendererProps> = React.memo(
   ({ content, className = '', reveal = false }) => {
-    const processedContent = useMemo(() => {
-      const cleaned = cleanContent(content)
-      return preprocessLatex(cleaned)
-    }, [content])
+    const processedContent = useMemo(() => prepareMath(content), [content])
     
   return (
       <div className={`prose prose-sm max-w-none dark:prose-invert ${className} break-words overflow-wrap-anywhere`}>
@@ -618,7 +469,9 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = React.memo(
         remarkPlugins={[remarkMath]}
         rehypePlugins={reveal ? [rehypeKatex, rehypeRevealWords] : [rehypeKatex]}
         components={{
-          code({ node, inline, className, children, ...props }: any) {
+          code({ node, className, children, ...props }: any) {
+            // Code without a language and on one line is part of a sentence
+            const inline = !className && !String(children).includes('\n')
             const match = /language-(\w+)/.exec(className || '')
               const language = match ? match[1] : ''
               

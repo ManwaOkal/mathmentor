@@ -12,10 +12,11 @@ const RIGHT = 292
 const TOP = 8
 const BOTTOM = 168
 const SAMPLES = 240
+const COLORS = ['#1d4ed8', '#c2410c', '#15803d']
 
-/** Round numbers that divide a range into about four parts. */
-function ticks(min: number, max: number) {
-  const rough = (max - min) / 4
+/** Round numbers that divide a range into about five parts. */
+export function ticks(min: number, max: number) {
+  const rough = (max - min) / 5
   const size = 10 ** Math.floor(Math.log10(rough))
   const step = [1, 2, 5, 10].map((n) => n * size).find((n) => n >= rough) ?? rough
   const found: number[] = []
@@ -41,7 +42,7 @@ function heightRange(values: number[]) {
   return [low < 0 ? low - room : low, high > 0 ? high + room : high]
 }
 
-const short = (value: number) => Number(value.toPrecision(3)).toString().replace('-', '−')
+export const short = (value: number) => Number(value.toPrecision(3)).toString().replace('-', '−')
 
 /** Draws a function the tutor is talking about. Draws nothing if it cannot. */
 export default function FunctionGraph({ graph }: { graph: LessonGraph }) {
@@ -50,11 +51,18 @@ export default function FunctionGraph({ graph }: { graph: LessonGraph }) {
     const fn = parseExpression(graph.fn)
     if (!fn || !(graph.to > graph.from)) return null
 
-    const points = Array.from({ length: SAMPLES + 1 }, (_, n) => {
-      const x = graph.from + ((graph.to - graph.from) * n) / SAMPLES
-      return [x, fn(x)] as const
+    const others = (graph.also ?? []).flatMap(({ fn, label }) => {
+      const parsed = parseExpression(fn)
+      return parsed ? [{ fn: parsed, text: fn, label }] : []
     })
-    const visible = points.filter(([, y]) => Number.isFinite(y)).map(([, y]) => y)
+    const all = [{ fn, text: graph.fn, label: graph.label }, ...others].map((one) => ({
+      ...one,
+      points: Array.from({ length: SAMPLES + 1 }, (_, n) => {
+        const x = graph.from + ((graph.to - graph.from) * n) / SAMPLES
+        return [x, one.fn(x)] as const
+      }),
+    }))
+    const visible = all.flatMap(({ points }) => points.map(([, y]) => y).filter(Number.isFinite))
     if (visible.length < 2) return null
     const [low, high] = heightRange(visible)
 
@@ -66,17 +74,20 @@ export default function FunctionGraph({ graph }: { graph: LessonGraph }) {
     }
 
     // Lift the pen where the function is undefined or jumps
-    let curve = ''
-    let previous: number | null = null
-    for (const [x, y] of points) {
-      if (!Number.isFinite(y)) {
-        previous = null
-        continue
+    const curves = all.map(({ points, text, label }) => {
+      let path = ''
+      let previous: number | null = null
+      for (const [x, y] of points) {
+        if (!Number.isFinite(y)) {
+          previous = null
+          continue
+        }
+        const jump = previous !== null && Math.abs(y - previous) > (high - low) && y * previous < 0
+        path += `${previous === null || jump ? 'M' : 'L'}${toX(x).toFixed(1)} ${toY(y).toFixed(1)}`
+        previous = y
       }
-      const jump = previous !== null && Math.abs(y - previous) > (high - low) && y * previous < 0
-      curve += `${previous === null || jump ? 'M' : 'L'}${toX(x).toFixed(1)} ${toY(y).toFixed(1)}`
-      previous = y
-    }
+      return { path, text, label }
+    })
 
     const [left, right] = graph.shade ?? [graph.from, graph.to]
     let strips: { x: number; width: number; y: number; height: number }[] = []
@@ -103,16 +114,16 @@ export default function FunctionGraph({ graph }: { graph: LessonGraph }) {
         area = `M${toX(edge[0])} ${toY(0)}${edge.map((x) => `L${toX(x).toFixed(1)} ${toY(fn(x)).toFixed(1)}`).join('')}L${toX(edge[edge.length - 1])} ${toY(0)}Z`
       }
     }
-    return { curve, strips, total, area, toX, toY, xTicks: ticks(graph.from, graph.to), yTicks: ticks(low, high) }
+    return { curves, strips, total, area, toX, toY, xTicks: ticks(graph.from, graph.to), yTicks: ticks(low, high) }
   }, [graph])
 
   if (!drawing) return null
-  const { curve, strips, total, area, toX, toY, xTicks, yTicks } = drawing
+  const { curves, strips, total, area, toX, toY, xTicks, yTicks } = drawing
   const axisX = graph.from <= 0 && graph.to >= 0 ? toX(0) : LEFT
 
   return (
     <figure className="demo-rise m-0">
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="w-full" role="img" aria-label={`Graph of y = ${graph.fn} from ${graph.from} to ${graph.to}`}>
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="w-full" role="img" aria-label={`Graph of ${curves.map(({ text, label }) => `y = ${text}${label ? ` (${label})` : ''}`).join(' and ')} from ${graph.from} to ${graph.to}`}>
         <clipPath id={clipId}>
           <rect x={LEFT} y={TOP} width={RIGHT - LEFT} height={BOTTOM - TOP} />
         </clipPath>
@@ -130,16 +141,27 @@ export default function FunctionGraph({ graph }: { graph: LessonGraph }) {
           {strips.map((strip, n) => (
             <rect key={n} {...strip} fill="#bfdbfe" stroke="#60a5fa" strokeWidth={strips.length > 20 ? 0.4 : 0.9} />
           ))}
-          <path d={curve} fill="none" stroke="#1d4ed8" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          {curves.map(({ path }, n) => (
+            <path key={n} d={path} fill="none" stroke={COLORS[n]} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          ))}
         </g>
         <path d={`M${axisX} ${TOP}V${BOTTOM}M${LEFT} ${toY(0)}H${RIGHT}`} stroke="#64748b" strokeWidth="1.1" />
       </svg>
-      <figcaption className="flex flex-wrap items-baseline justify-between gap-x-3 text-[13px] text-slate-700">
-        <span className="text-[1.12em]" style={{ fontFamily: 'KaTeX_Main, Georgia, serif' }}>
-          <i>y</i> = <Exponents text={graph.fn.replace(/\s*\*\s*/g, ' ')} />
-        </span>
+      <figcaption className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[13px] text-slate-700">
+        {curves.map(({ text, label }, n) => (
+          <span key={n} className="inline-flex items-center gap-1.5">
+            {(curves.length > 1 || label) && <span className="h-[3px] w-4 flex-shrink-0 rounded-full" style={{ background: COLORS[n] }} aria-hidden="true" />}
+            {label ? (
+              <Exponents text={label} />
+            ) : (
+              <span className="text-[1.12em]" style={{ fontFamily: 'KaTeX_Main, Georgia, serif' }}>
+                <i>y</i> = <Exponents text={text.replace(/\s*\*\s*/g, ' ')} />
+              </span>
+            )}
+          </span>
+        ))}
         {graph.show_total && total !== null && (
-          <span className="font-semibold tabular-nums text-slate-900">
+          <span className="ml-auto font-semibold tabular-nums text-slate-900">
             {graph.strips} {graph.strips === 1 ? 'strip' : 'strips'} ≈ {short(total)}
           </span>
         )}

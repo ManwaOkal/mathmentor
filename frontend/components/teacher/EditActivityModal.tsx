@@ -184,7 +184,7 @@ export default function EditActivityModal({
               <p className="mt-1 text-xs text-slate-500">
                 {savedPlan?.author === 'mathmentor'
                   ? 'MathMentor drafted this from your description. Change anything you like.'
-                  : 'Students see these beside the chat. Leave it empty and MathMentor drafts them from your description.'}
+                  : 'MathMentor teaches these in order. Leave it empty and it drafts them from your description.'}
               </p>
             </div>
           )}

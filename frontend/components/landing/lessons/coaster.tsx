@@ -7,9 +7,9 @@ import ExplorerScreen, { Slider } from './ExplorerScreen'
 import { HELLO, type Lesson } from './lesson'
 import LiveCanvas from './LiveCanvas'
 
-/** The derivative as the slope of a roller coaster track, y = x³ − 3x. */
+/** What the sign of the slope says about a roller coaster track, y = x³ − 3x. */
 
-type View = { mode: 'ride' | 'points' | 'both' | 'top' | 'dip' | 'ask'; gap?: number }
+type View = { mode: 'climb' | 'drop' | 'top' | 'both' | 'ride' | 'ask' }
 
 interface Curve {
   height: (x: number) => number
@@ -163,60 +163,84 @@ function drawSlopes(ctx: CanvasRenderingContext2D, area: Area, curve: Curve, x: 
   }
   line(ctx, [area.left, zero], [area.right, zero], rgba(WHITE, 0.35))
   words(ctx, '0', [area.left - 7, zero], { size: 9.5, color: rgba(WHITE, 0.6) })
+  words(ctx, '+', [area.left - 7, (area.top + zero) / 2], { size: 12, color: rgba(CYAN) })
+  words(ctx, '−', [area.left - 7, (zero + area.bottom) / 2 + 2], { size: 12, color: rgba(PINK) })
   spark(ctx, place(x, curve.slope(x)), 2.6, steepness(curve.slope(x)))
 }
 
 const carSize = (w: number, h: number) => Math.min(8.5, Math.max(4.4, Math.min(w * 0.024, h * 0.045)))
 
-const START = -1.6
+/** Which way the train is going, and the sign of the slope that says so. */
+function drawReading(ctx: CanvasRenderingContext2D, slope: number) {
+  const reading = Math.abs(slope) < 0.4 ? 'Flat: slope 0' : slope > 0 ? 'Up: slope +' : 'Down: slope −'
+  words(ctx, reading, [12, 16], { size: 12, align: 'left', color: rgba(steepness(slope)), plain: true })
+}
 
-function Picture({ view: { mode, gap = 0 }, solved }: { view: View; solved: boolean }) {
-  const scene = useRef({ mode: '', t: 0, x: START, gap: 0 })
+/** The part of the track that the train goes over again and again. */
+const STRETCHES: Partial<Record<View['mode'], [number, number]>> = { climb: [-2, -1.25], drop: [-0.75, 0.7] }
+const THROUGH_THE_DIP: [number, number] = [0.2, 1.8]
+const LAP = 4.4
+
+/** Signs beside the track: where, which sign, and how far to the side. */
+type Sign = [x: number, sign: string, dx: number, dy: number]
+const HILL: Sign[] = [[-1.7, '+', -13, -5], [-0.2, '−', 13, -5]]
+const DIP: Sign[] = [[0.3, '−', 14, -3], [1.72, '+', -14, -3]]
+
+function Picture({ view: { mode }, solved }: { view: View; solved: boolean }) {
+  const scene = useRef({ key: '', t: 0, x: COASTER.from })
   return (
     <LiveCanvas
       draw={(ctx, w, h, _, dt) => {
         const now = scene.current
-        if (now.mode !== mode) Object.assign(now, { mode, t: 0, x: COASTER.from + 0.2, gap })
+        const answered = mode === 'ask' && solved
+        const key = `${mode}${answered}`
+        if (now.key !== key) Object.assign(now, { key, t: 0, x: mode === 'ask' ? 0 : COASTER.from + 0.2 })
         const still = dt > 1
         now.t += dt
-        now.gap = ease(now.gap, gap, dt, 3)
-        ctx.globalAlpha = during(now.t, 0, 0.4)
+        ctx.globalAlpha = answered ? 1 : during(now.t, 0, 0.4)
 
-        const both = mode === 'both' || mode === 'dip'
-        const area: Area = { left: 16, right: w - 12, top: 34, bottom: both ? h * 0.56 : h - 16 }
+        const both = mode === 'both'
+        // In a tall picture the track stays as steep as it looks in a wide one
+        const tall = Math.min((both ? h * 0.56 : h - 16) - 34, w * 0.72)
+        const top = both ? 34 : (h + 18 - tall) / 2
+        const area: Area = { left: 16, right: w - 12, top, bottom: top + tall }
         const place = drawTrack(ctx, area, COASTER)
         const size = carSize(w, h)
-        const reach = w * (both ? 0.13 : 0.17)
 
-        if (mode === 'points') {
-          const [first, second] = [START, START + now.gap]
-          const [a, b] = [first, second].map((x) => place(x, COASTER.height(x)))
-          const slope = now.gap < 0.02 ? COASTER.slope(first) : (COASTER.height(second) - COASTER.height(first)) / now.gap
-          drawTouch(ctx, place, a, slope, w * 0.62, AMBER)
-          spark(ctx, b, 3, PINK)
-          spark(ctx, a, 3, CYAN)
-          return
-        }
-
-        // Faster low down than high up, as a real one is
-        const rest = { top: -1, dip: 1, ask: 2 }[mode as string]
-        if (rest !== undefined) now.x = ease(now.x, rest, dt, 1.6)
-        else if (still) now.x = START
+        const stretch = answered ? THROUGH_THE_DIP : STRETCHES[mode]
+        const rest = mode === 'top' ? -1 : 1
+        let seen = 1
+        if (stretch) {
+          const part = still ? LAP / 2 : now.t % LAP
+          now.x = stretch[0] + (stretch[1] - stretch[0]) * during(part, 0.1, LAP - 1)
+          seen = still ? 1 : during(part, 0, 0.3) * (1 - during(part, LAP - 0.3, LAP))
+        } else if (mode === 'top' || mode === 'ask') now.x = ease(now.x, rest, dt, 1.6)
+        else if (still) now.x = -1.6
         else {
+          // Faster low down than high up, as a real one is
           const pace = w * (0.2 + (0.13 * (3 - COASTER.height(now.x))) / 6)
           now.x += ((dt * pace) / (area.right - area.left)) * (COASTER.to - COASTER.from) * Math.cos(lean(place, COASTER.slope(now.x)))
           if (now.x > COASTER.to) now.x = COASTER.from
         }
+
         const { x } = now
         const at = place(x, COASTER.height(x))
         const slope = COASTER.slope(x)
-        const color = mode === 'ask' && solved ? GREEN : steepness(slope)
+        ctx.save()
+        ctx.globalAlpha *= seen
         drawTrain(ctx, place, COASTER, x, size)
-        drawTouch(ctx, place, at, slope, mode === 'ask' ? w * 0.13 : reach, color)
-        spark(ctx, at, 2.2, color)
+        drawTouch(ctx, place, at, slope, w * 0.13, steepness(slope))
+        spark(ctx, at, 2.2, steepness(slope))
+        drawReading(ctx, slope)
+        ctx.restore()
         if (both) drawSlopes(ctx, { ...area, top: h * 0.66, bottom: h - 7 }, COASTER, x)
-        if (mode === 'top') words(ctx, 'slope = 0', [at[0], at[1] - size * 3.6], { size: 11.5, color: rgba(AMBER, during(now.t, 1.4, 2)) })
-        if (mode === 'ask') words(ctx, 'x = 2', [at[0] - size * 5 - 18, at[1] + 2], { size: 11, color: rgba(WHITE, 0.85) })
+
+        const known = mode === 'top' ? during(now.t, 1.4, 2) : 1
+        for (const [where, sign, dx, dy] of mode === 'top' ? HILL : mode === 'ask' ? DIP : []) {
+          const [px, py] = place(where, COASTER.height(where))
+          const hidden = mode === 'ask' && !solved
+          words(ctx, hidden ? '?' : sign, [px + dx, py + dy], { size: 17, color: rgba(hidden ? WHITE : sign === '+' ? CYAN : PINK, known) })
+        }
       }}
     />
   )
@@ -371,91 +395,80 @@ function Explorer({ onClose }: { onClose: () => void }) {
 /* ---------- The lesson ---------- */
 
 const x = <V>x</V>
-const DERIVATIVE = (
-  <>
-    <Frac top={<>d<V>y</V></>} bottom={<>d{x}</>} /> = 3{x}
-    <Sup>2</Sup> − 3
-  </>
-)
 
 export const COASTER_LESSON: Lesson<View> = {
   title: 'Slope of a Roller Coaster',
-  about: 'a student works out the slope of a roller coaster track with MathMentor and discovers the derivative',
-  plan: ['See how steep it is', 'Slide two points together', 'Use the power rule', 'Find the top of the hill'],
+  about: 'MathMentor shows a student how the sign of the slope tells when a roller coaster goes up, goes down or is flat',
+  plan: ['Going up: slope is +', 'Going down: slope is −', 'Flat: slope is 0', 'Read the derivative'],
   lines: [
     {
       from: 'tutor',
-      parts: [HELLO, 'This track is', <Maths key="y"><V>y</V> = {x}<Sup>3</Sup> − 3{x}.</Maths>, 'How steep is it right under the train?'],
-      step: 0,
-      view: { mode: 'ride' },
+      parts: [HELLO, 'Watch the train. It’s going up, so its height is growing. That means the slope of the track is positive (+).'],
+      view: { mode: 'climb' },
       pause: 1500,
     },
-    { from: 'student', text: 'It keeps changing! How can a curve have one slope?' },
+    { from: 'student', text: 'What happens when it goes down the other side?' },
     {
       from: 'tutor',
-      parts: ['Good question! Next in your teacher’s plan: join two points on the track with a straight line. Then slide them closer. What do you notice?'],
-      step: 1,
-      view: { mode: 'points', gap: 1.8 },
-      then: [
-        { view: { mode: 'points', gap: 1 }, hold: 1500 },
-        { view: { mode: 'points', gap: 0.5 }, hold: 1500 },
-        { view: { mode: 'points', gap: 0.15 }, hold: 1500 },
-        { view: { mode: 'points', gap: 0 }, hold: 2000 },
-      ],
+      parts: ['Now its height is shrinking, so the slope is negative (−). See the bright line touching the track? It tips up when the slope is + and down when it’s −.'],
+      view: { mode: 'drop' },
+      pause: 1500,
     },
-    { from: 'student', text: 'It ends up just touching the track at one point!' },
+    { from: 'student', text: 'And right at the top? It isn’t going up or down there.' },
     {
       from: 'tutor',
-      parts: ['That’s the tangent, and its slope is the derivative. Step 3 is the shortcut, the power rule:', <Maths key="dy">{DERIVATIVE}</Maths>],
-      step: 2,
-      view: { mode: 'both' },
-      pause: 2600,
-    },
-    { from: 'student', text: 'So at the very top of the hill, is the slope zero?' },
-    {
-      from: 'tutor',
-      parts: ['Exactly! The track is flat there for a moment. Setting the derivative to 0 is how you find the highest and lowest points of a curve.'],
-      step: 3,
+      parts: ['Exactly, it’s flat for a moment, so the slope is 0. Now read the signs from left to right: +, 0, −. Up, flat, down. That’s how you know it’s the top of a hill.'],
       view: { mode: 'top' },
-      pause: 900,
+      pause: 1500,
     },
-    { from: 'tutor', parts: ['Your turn. What is the slope of the track at', <Maths key="two">{x} = 2?</Maths>], view: { mode: 'ask' } },
+    { from: 'student', text: 'Can I work that out without seeing the track?' },
+    {
+      from: 'tutor',
+      parts: [
+        'Yes, that’s what the derivative is for. This track is',
+        <Maths key="y"><V>y</V> = {x}<Sup>3</Sup> − 3{x},</Maths>,
+        'so its slope is',
+        <Maths key="dy"><Frac top={<>d<V>y</V></>} bottom={<>d{x}</>} /> = 3{x}<Sup>2</Sup> − 3.</Maths>,
+        'It’s the lower graph. Above 0 the train goes up, and below 0 it goes down.',
+      ],
+      view: { mode: 'both' },
+      pause: 3000,
+    },
+    { from: 'student', text: 'At x = 0 I get −3. It’s negative, so the train is going down!' },
+    { from: 'tutor', parts: ['You’ve got it! Now you try. Look at the bottom of the dip. How does the sign of the slope change as the train goes through it?'], view: { mode: 'ask' } },
   ],
   answers: [
-    { text: '2', feedback: 'That is how high the track is at x = 2. For the slope, put 2 into 3x² − 3.' },
-    { text: '12', feedback: 'So close! 3 × 2² is 12. Now look at the end of 3x² − 3.' },
-    { text: '9', feedback: 'Yes! 3 × 2² − 3 = 9. That is a steep climb.', correct: true },
-    { text: 'I’m stuck', feedback: 'No problem. Put x = 2 into 3x² − 3. What is 2² first?' },
+    { text: 'From + to −', feedback: 'That’s a hill: up, then down. In the dip, which way is the train going just before the bottom?' },
+    { text: 'From − to +', feedback: 'Yes! Down into the dip is −, flat at the bottom is 0, and up the other side is +.', correct: true },
+    { text: 'It stays −', feedback: 'It is − on the way down, yes. But after the bottom, which way does the train go?' },
+    { text: 'I’m stuck', feedback: 'No problem. Is the train going up or down just before the bottom? And just after?' },
   ],
   followUps: [
     {
-      ask: 'Where is the lowest point of the dip?',
-      reply: ['Where the slope is 0 again. Solve', <Maths key="s">3{x}<Sup>2</Sup> − 3 = 0</Maths>, 'and you get x = 1 and x = −1. The hill is at −1, so the dip is at 1.'],
-      view: { mode: 'dip' },
+      ask: 'What does a slope of −3 tell me?',
+      reply: ['Two things. The minus sign says the track is going down. The 3 says how steep it is: for every 1 you move across, it drops about 3.'],
+      view: { mode: 'drop' },
     },
     {
-      ask: 'What does a negative slope mean?',
-      reply: ['You’re going downhill! Look at the lower graph. It drops below 0 between the hill and the dip, just while the train is falling.'],
-      view: { mode: 'both' },
+      ask: 'How do I find the top of the hill exactly?',
+      reply: ['Find where the slope is 0. Solve', <Maths key="s">3{x}<Sup>2</Sup> − 3 = 0</Maths>, 'and you get x = −1 and x = 1. Then check the signs. At x = −1 they go from + to −, so that one is the hill.'],
+      view: { mode: 'top' },
     },
     {
-      ask: 'Where would I use this?',
-      reply: ['Anywhere something changes! Speed is the slope of a distance graph, and acceleration is the slope of a speed graph. Ride designers care a lot about both.'],
+      ask: 'Is speed a slope too?',
+      reply: ['Yes! On a graph of how far you are from home, + means you’re moving away, − means you’re coming back, and 0 means you’re standing still.'],
       view: { mode: 'ride' },
     },
   ],
   Picture,
-  caption: ({ mode, gap = 0 }, solved) => {
-    if (mode === 'points') {
-      const slope = gap ? (COASTER.height(START + gap) - COASTER.height(START)) / gap : COASTER.slope(START)
-      return [gap ? `Points ${gap} apart` : 'One point: a tangent', `Slope ${slope.toFixed(1).replace('-', '−')}`]
-    }
-    const captions: Record<Exclude<View['mode'], 'points'>, [React.ReactNode, React.ReactNode]> = {
-      ride: ['How steep is it here?', 'Slope = ?'],
-      both: ['The track and its slope', 'y and dy/dx'],
-      top: ['Top of the hill', 'Slope 0'],
-      dip: ['Bottom of the dip', 'x = 1'],
-      ask: ['At x = 2', solved ? 'Slope 9' : 'Slope = ?'],
+  caption: ({ mode }, solved) => {
+    const captions: Record<View['mode'], [React.ReactNode, React.ReactNode]> = {
+      climb: ['Going up', 'Slope +'],
+      drop: ['Going down', 'Slope −'],
+      top: ['Top of the hill', '+ 0 −'],
+      both: ['Track and slope', '+ up, − down'],
+      ride: ['Up, down and up again', '+ − +'],
+      ask: ['Bottom of the dip', solved ? '− 0 +' : '? 0 ?'],
     }
     return captions[mode]
   },

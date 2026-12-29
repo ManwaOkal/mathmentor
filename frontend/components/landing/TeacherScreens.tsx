@@ -355,7 +355,7 @@ function CreateActivity({ room, onHome, onCreate }: { room: Room; onHome: () => 
   )
 }
 
-/** Where a teacher changes an activity. The student's side of the plan updates as they type. */
+/** Where a teacher changes an activity. The order of the lesson updates as they type. */
 function EditActivity({
   room,
   activity,
@@ -376,7 +376,7 @@ function EditActivity({
   const save = () => onSave(title.trim() || activity.title, steps.length ? steps : activity.plan)
 
   return (
-    <Screen label="A teacher edits a lesson plan and sees what students will see">
+    <Screen label="A teacher edits a lesson plan and sees how the lesson will go">
       <AppBar title={room.name} user={TEACHER} onHome={onHome} />
       <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3.5 sm:grid sm:grid-cols-[1.25fr_1fr] sm:gap-5 sm:p-5">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 sm:gap-2.5">
@@ -403,13 +403,9 @@ function EditActivity({
           </p>
         </div>
         <div className="flex min-h-0 min-w-0 flex-none flex-col gap-1.5 sm:gap-2.5">
-          <div className="text-[12px] font-semibold text-slate-900 sm:pt-0.5 sm:text-xs">What students see</div>
+          <div className="text-[12px] font-semibold text-slate-900 sm:pt-0.5 sm:text-xs">How the lesson will go</div>
           {/* On a phone the full six steps always have room, so typing never moves the page about */}
           <div className={`${card} h-[154px] overflow-hidden sm:h-auto sm:min-h-0 sm:flex-1`}>
-            <div className="flex items-center gap-1.5 bg-slate-900 px-2 py-1 text-[11px] font-semibold text-white sm:px-3 sm:py-1.5">
-              <FileText className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
-              {justCreated && !changed ? 'Lesson plan' : 'Your teacher’s lesson plan'}
-            </div>
             <ol className="p-1 sm:space-y-0.5 sm:p-2">
               {steps.map((step, index) => (
                 <li

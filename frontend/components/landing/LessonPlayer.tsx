@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, Brain, Check, FileText, Maximize2, RotateCcw, Send } from 'lucide-react'
+import { ArrowUpRight, Brain, Maximize2, RotateCcw, Send } from 'lucide-react'
 import { AppBar, Caret, pressable, TEACHER } from './demoUi'
 import { playLesson, toWords, WORD_MS, type Lesson } from './lessons/lesson'
 import { useDemoPlayer } from './useDemoPlayer'
@@ -79,7 +79,7 @@ function firstView<View>(lines: Lesson<View>['lines']): View {
 }
 
 export default function LessonPlayer<View>({ lesson, onHome, onResults }: LessonPlayerProps<View>) {
-  const { plan, lines, answers, followUps, Picture, Explorer } = lesson
+  const { lines, answers, followUps, Picture, Explorer } = lesson
   const question = lines.length - 1
   const frames = useMemo(() => playLesson(lines, firstView(lines)), [lines])
   const [exploring, setExploring] = useState(false)
@@ -93,7 +93,6 @@ export default function LessonPlayer<View>({ lesson, onHome, onResults }: Lesson
 
   const chosenAnswer = answers.find(({ text }) => text === answer)
   const solved = !!chosenAnswer?.correct
-  const step = solved ? plan.length : state.step
   const waiting = replied < asked.length
   const view = replied > 0 ? followUps[asked[replied - 1]].view : state.view
   const [caption, result] = lesson.caption(view, solved)
@@ -139,55 +138,15 @@ export default function LessonPlayer<View>({ lesson, onHome, onResults }: Lesson
       <AppBar title={lesson.title} badge={`Prepared by ${TEACHER}`} onHome={onHome} />
 
       <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
-        {/* The teacher's plan and the graph being discussed: above the chat on a phone, beside it on a laptop */}
-        <div className="flex flex-shrink-0 flex-col gap-2 border-b border-slate-200 bg-slate-50 sm:w-[42%] sm:border-b-0 sm:border-r">
-          <div className="flex items-center gap-1.5 bg-slate-900 px-2 py-1.5 text-[11px] font-semibold leading-tight text-white sm:px-3 sm:text-[11px]">
-            <FileText className="hidden h-3 w-3 flex-shrink-0 sm:block" aria-hidden="true" />
-            Your teacher’s lesson plan
-            <span className="ml-auto font-normal text-slate-300 sm:hidden">{solved ? 'All done' : `Step ${step + 1} of ${plan.length}`}</span>
-          </div>
-          <div className="px-3 sm:hidden">
-            <div aria-hidden="true" className="flex gap-1">
-              {plan.map((label, index) => (
-                <span
-                  key={label}
-                  className={`h-1 flex-1 rounded-full transition-colors duration-500 ${index < step ? 'bg-green-600' : index === step ? 'bg-blue-600' : 'bg-slate-200'}`}
-                />
-              ))}
-            </div>
-            <div className="mt-1.5 text-[12px] font-medium leading-tight text-slate-900">{plan[step] ?? 'You finished the plan'}</div>
-          </div>
-          <ol className="hidden space-y-0.5 px-2 sm:block">
-            {plan.map((label, index) => (
-              <li
-                key={label}
-                aria-current={index === step ? 'step' : undefined}
-                className={`flex items-center gap-1.5 rounded-md px-1 py-[3px] text-[13px] sm:text-[11px] leading-tight transition-colors duration-500 ${
-                  index === step ? 'bg-blue-100/70 text-slate-900' : 'text-slate-600'
-                }`}
-              >
-                <span
-                  className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full text-[11px] sm:text-[9px] font-semibold transition-colors duration-500 ${
-                    index < step
-                      ? 'bg-green-600 text-white'
-                      : index === step
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-slate-200 text-slate-700'
-                  }`}
-                >
-                  {index < step ? <Check className="h-2.5 w-2.5" strokeWidth={3} aria-label="Done" /> : index + 1}
-                </span>
-                {label}
-              </li>
-            ))}
-          </ol>
+        {/* The picture being discussed: above the chat on a phone, beside it on a laptop */}
+        <div className="flex flex-shrink-0 flex-col border-b border-slate-200 bg-slate-50 pt-2 sm:w-[44%] sm:border-b-0 sm:border-r">
           <button
             type="button"
             onClick={() => setExploring(true)}
             aria-label="Explore the picture"
             className={`${pressable} group mx-2 mb-2 flex flex-none flex-col text-left active:scale-[0.99] sm:min-h-0 sm:flex-1`}
           >
-            <span className="demo-night relative block h-[136px] w-full overflow-hidden rounded-lg sm:h-auto sm:min-h-0 sm:flex-1">
+            <span className="demo-night relative block h-[184px] w-full overflow-hidden rounded-lg sm:h-auto sm:min-h-0 sm:flex-1">
               {/* Rests while the explorer covers it */}
               {!exploring && <Picture view={view} solved={solved} />}
               <span className="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-md bg-white/15 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur-sm transition-colors group-hover:bg-white/30">

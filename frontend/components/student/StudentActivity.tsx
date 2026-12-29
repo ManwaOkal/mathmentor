@@ -14,8 +14,7 @@ import { useActiveTime } from '@/lib/useActiveTime'
 import Navbar from '../Navbar'
 import HomeButton from '@/components/HomeButton'
 import Exponents from './Exponents'
-import FunctionGraph from './FunctionGraph'
-import { LessonPlanBar, LessonPlanPanel } from './LessonPlanPanel'
+import LessonPicture, { hasPicture } from './LessonPicture'
 
 // Lazy load markdown renderer
 const MarkdownRenderer = dynamic(() => import('../MarkdownRenderer'), {
@@ -100,12 +99,11 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
   // Helper: Convert messages to conversation history format
   const getConversationHistory = useCallback(() => toSavedHistory(messages), [messages])
 
-  // The step and graph the lesson has reached. Both live in the messages, so they survive a reload.
+  // The step of the teacher's plan that the lesson has reached. It lives in the messages, so it survives a reload.
   const lessonStep = useMemo(() => {
     const reached = messages.reduce((step, message) => Math.max(step, message.extras?.lesson_step ?? 0), 0)
     return lessonPlan ? Math.min(reached, lessonPlan.steps.length) : reached
   }, [messages, lessonPlan])
-  const latestGraph = useMemo(() => [...messages].reverse().find(message => message.extras?.graph), [messages])
 
   // Helper: Check if user messages contain mathematical work
   const hasMathematicalWork = useCallback((userMessages: string[]) => {
@@ -390,6 +388,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
         extras: {
           lesson_step: phaseResponse.lesson_step,
           graph: phaseResponse.graph,
+          diagram: phaseResponse.diagram,
           choices: phaseResponse.choices
         },
         isNew: true
@@ -556,7 +555,6 @@ You've shown excellent mathematical thinking throughout this activity. Keep up t
     )
   }
 
-  const showSidePanel = Boolean(lessonPlan || latestGraph)
   const lastChoices = messages[messages.length - 1]?.extras?.choices
   const choices = !completed && !sending && Array.isArray(lastChoices) ? lastChoices : null
 
@@ -649,16 +647,9 @@ You've shown excellent mathematical thinking throughout this activity. Keep up t
         }
       />
 
-      {/* Lesson plan, on phones and tablets */}
-      {lessonPlan && (
-        <div className="flex-shrink-0 max-h-[50%] overflow-y-auto lg:hidden">
-          <LessonPlanBar plan={lessonPlan} step={lessonStep} />
-        </div>
-      )}
-
       {/* Chat Container */}
       <main className="flex-1 min-h-0 overflow-hidden bg-gradient-to-b from-white to-slate-50/50">
-        <div className={`mx-auto h-full ${showSidePanel ? 'max-w-7xl lg:grid lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_21rem]' : 'max-w-6xl'}`}>
+        <div className="mx-auto h-full max-w-6xl">
         <div className="h-full min-w-0 flex flex-col px-3 sm:px-4 md:px-6 lg:px-8 overflow-x-hidden">
           {/* Messages Container */}
           <div className="flex-1 overflow-y-auto overflow-x-hidden py-6 sm:py-8 md:py-10 space-y-4 sm:space-y-5 scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent">
@@ -696,9 +687,9 @@ You've shown excellent mathematical thinking throughout this activity. Keep up t
                           <div className="prose prose-sm max-w-none prose-headings:mt-0 prose-headings:mb-3 prose-headings:text-slate-900 prose-headings:font-semibold prose-headings:tracking-tight prose-p:my-2 prose-p:leading-relaxed prose-p:text-slate-700 prose-p:text-[15px] sm:prose-p:text-base prose-ul:my-3 prose-li:my-1.5 prose-li:text-slate-700 prose-li:leading-relaxed prose-strong:text-slate-900 prose-strong:font-semibold prose-code:text-slate-900 prose-code:bg-slate-100 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-sm prose-code:font-mono prose-pre:bg-slate-50 prose-pre:border prose-pre:border-slate-200 prose-pre:rounded-lg prose-pre:my-3 min-w-0 break-words">
                             <MarkdownRenderer content={message.content} reveal={message.isNew} />
                           </div>
-                          {message.extras?.graph && (
-                            <div className={`mt-3 max-w-sm ${showSidePanel && !completed ? 'lg:hidden' : ''}`}>
-                              <FunctionGraph graph={message.extras.graph} />
+                          {hasPicture(message.extras) && (
+                            <div className="mt-4 max-w-sm">
+                              <LessonPicture extras={message.extras} />
                             </div>
                           )}
                         </div>
@@ -756,17 +747,6 @@ You've shown excellent mathematical thinking throughout this activity. Keep up t
           </div>
         </div>
 
-        {/* Lesson plan and graph, on wide screens */}
-        {showSidePanel && (
-          <aside className="hidden lg:block overflow-y-auto py-10 pr-8 space-y-4">
-            {lessonPlan && <LessonPlanPanel plan={lessonPlan} step={lessonStep} />}
-            {!completed && latestGraph?.extras?.graph && (
-              <div className="rounded-xl border border-slate-200 bg-white p-3">
-                <FunctionGraph key={latestGraph.id} graph={latestGraph.extras.graph} />
-              </div>
-            )}
-          </aside>
-        )}
         </div>
       </main>
 

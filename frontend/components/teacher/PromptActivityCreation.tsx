@@ -594,7 +594,7 @@ export default function PromptActivityCreation({
                   disabled={processingStatus.status === 'processing'}
                 />
                 <p className="mt-1 text-xs text-gray-500">
-                  One step per line, up to {MAX_PLAN_STEPS}. Students see these beside the chat, and MathMentor teaches them in order.
+                  One step per line, up to {MAX_PLAN_STEPS}. MathMentor teaches these in order.
                   Leave it empty and MathMentor drafts them from your description.
                 </p>
               </div>

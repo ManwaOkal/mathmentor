@@ -6,6 +6,7 @@ export interface Lesson<View> {
   title: string
   /** Describes the lesson to screen readers */
   about: string
+  /** The teacher's plan, which the lesson follows. Shown to teachers, not in the chat. */
   plan: string[]
   lines: Line<View>[]
   /** The quick answers to the last line, and what the tutor says to each */
@@ -25,8 +26,7 @@ export type Line<View> =
       from: 'tutor'
       /** Words and formulas, revealed one after another */
       parts: React.ReactNode[]
-      /** The step of the plan and the picture from this line on */
-      step?: number
+      /** The picture from this line on */
       view?: View
       /** Pictures to go through once the line has been read, and how long to show each */
       then?: { view: View; hold: number }[]
@@ -39,7 +39,6 @@ export interface LessonState<View> {
   draft: string
   sending: boolean
   thinking: boolean
-  step: number
   view: View
 }
 
@@ -53,7 +52,7 @@ export const toWords = (parts: React.ReactNode[]) => parts.flatMap((part) => (ty
 /** Turns a conversation into the moments that play it. */
 export function playLesson<View>(lines: Line<View>[], first: View): Frame<LessonState<View>>[] {
   const frames: Frame<LessonState<View>>[] = []
-  let now: LessonState<View> = { shown: 0, draft: '', sending: false, thinking: false, step: 0, view: first }
+  let now: LessonState<View> = { shown: 0, draft: '', sending: false, thinking: false, view: first }
   const show = (change: Partial<LessonState<View>>, hold: number) => {
     now = { ...now, ...change }
     frames.push({ state: now, hold })
@@ -70,7 +69,7 @@ export function playLesson<View>(lines: Line<View>[], first: View): Frame<Lesson
     }
     if (lines[index - 1]?.from === 'tutor') show({ thinking: true }, 800)
     show(
-      { thinking: false, shown: index + 1, step: line.step ?? now.step, view: line.view ?? now.view },
+      { thinking: false, shown: index + 1, view: line.view ?? now.view },
       toWords(line.parts).length * (WORD_MS + 95) + (line.pause ?? 0)
     )
     for (const { view, hold } of line.then ?? []) show({ view }, hold)

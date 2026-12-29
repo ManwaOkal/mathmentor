@@ -13,12 +13,29 @@ export interface LessonGraph {
   shade?: [number, number]
   strips?: number
   show_total?: boolean
+  /** What the curve stands for, and up to two more curves on the same axes */
+  label?: string
+  also?: { fn: string; label?: string }[]
 }
+
+/** Pictures that are not graphs of functions. */
+export type LessonDiagram =
+  | { type: 'flow'; boxes: string[] }
+  | { type: 'bars'; labels: string[]; values: number[]; title?: string }
+  | { type: 'line'; from: number; to: number; marks?: { at: number; label?: string }[]; shade?: [number, number] }
+  | {
+      type: 'shape'
+      points: Record<string, [number, number]>
+      sides?: { ends: [string, string]; label?: string }[]
+      right_angle?: string
+      circle?: { center: string; radius: number }
+    }
 
 export interface LessonExtras {
   /** Index of the plan step the student is on; equals the number of steps once all are done */
   lesson_step?: number | null
   graph?: LessonGraph | null
+  diagram?: LessonDiagram | null
   choices?: string[] | null
 }
 

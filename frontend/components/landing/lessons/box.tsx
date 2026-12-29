@@ -14,6 +14,8 @@ type View = { mode: 'fold' | 'sizes' | 'top' | 'check' | 'ask' }
 const CARD = 12
 const MOST_CUT = CARD / 2
 const BEST = 2
+/** The cut that the last question is about */
+const TOO_MUCH = 3
 const volume = (x: number) => x * (CARD - 2 * x) ** 2
 const slopeAt = (x: number) => 12 * (x - 2) * (x - 6)
 
@@ -147,7 +149,7 @@ function Picture({ view: { mode }, solved }: { view: View; solved: boolean }) {
           return
         }
 
-        const target = mode === 'sizes' ? 0.15 + 5.6 * during(still ? 9 : t % 9, 0.3, 7) : mode === 'check' ? (still ? 2 : 2 + Math.sin(t * 1.1) * 1.2) : BEST
+        const target = mode === 'sizes' ? 0.15 + 5.6 * during(still ? 1 : t % 9, 0.3, 7) : mode === 'check' ? (still ? 1.2 : 2 - Math.cos(t * 0.9) * 1.3) : mode === 'ask' && !solved ? TOO_MUCH : BEST
         now.cut = mode === 'sizes' || mode === 'check' ? target : ease(now.cut, target, dt, 3)
         now.filled = ease(now.filled, mode === 'ask' && solved ? 1 : 0, dt, 2.5)
         drawBox(ctx, [w * 0.27, h * 0.52], Math.min(w * 0.5, h * 0.95) / 15.5, turn, 0.62, { cut: now.cut, folded: 1, removed: 1, filled: now.filled, fillColor: GREEN })
@@ -155,6 +157,15 @@ function Picture({ view: { mode }, solved }: { view: View; solved: boolean }) {
           tangent: mode === 'sizes' ? 0 : during(t, 0.5, 1.1),
           color: solved && mode === 'ask' ? GREEN : AMBER,
         })
+        const slope = slopeAt(now.cut)
+        const flat = Math.abs(slope) < 6
+        const reading = {
+          sizes: slope > 0 ? 'V goes up' : 'V goes down',
+          check: flat ? 'Slope 0' : slope > 0 ? 'Slope +' : 'Slope −',
+          top: 'Slope 0',
+          ask: solved ? 'Slope 0' : 'Slope −36',
+        }[mode]
+        words(ctx, reading, [12, 16], { size: 12, align: 'left', color: rgba(flat ? AMBER : slope > 0 ? CYAN : PINK), plain: true })
       }}
     />
   )
@@ -233,63 +244,60 @@ const SLOPE = <Frac top={<>d<V>V</V></>} bottom={<>d{x}</>} />
 
 export const BOX_LESSON: Lesson<View> = {
   title: 'The Biggest Box',
-  about: 'a student uses calculus with MathMentor to find the biggest box that folds from a square of card',
-  plan: ['Cut and fold a box', 'Graph its volume', 'Find where the slope is 0', 'Check that it is the most'],
+  about: 'MathMentor shows a student how the sign of the slope leads to the biggest box that folds from a square of card',
+  plan: ['Cut and fold a box', 'See the volume change', 'Follow the sign', 'Find where the slope is 0'],
   lines: [
     {
       from: 'tutor',
-      parts: [HELLO, 'Take a square of card, 12 cm wide. Cut a square of side', <Maths key="x">{x}</Maths>, 'from each corner, then fold up the sides. You have a box!'],
-      step: 0,
+      parts: [HELLO, 'This card is 12 cm wide. Cut a square of side', <Maths key="x">{x}</Maths>, 'from each corner, fold up the sides, and you have a box. Let’s find the cut that makes it hold the most.'],
       view: { mode: 'fold' },
       pause: 2600,
     },
-    { from: 'student', text: 'So if I cut bigger corners, does the box hold more?' },
+    { from: 'student', text: 'Won’t bigger cuts always make a bigger box?' },
     {
       from: 'tutor',
-      parts: ['It gets taller, but its base shrinks. Let’s try every size and graph the volume:', <Maths key="v"><V>V</V> = {x}(12 − 2{x})<Sup>2</Sup>.</Maths>],
-      step: 1,
+      parts: ['Only at first. Watch the box as the cut grows. It gets taller, so the volume goes up. But the base keeps shrinking, and soon that matters more, so the volume comes back down.'],
       view: { mode: 'sizes' },
-      pause: 5200,
+      pause: 3600,
     },
-    { from: 'student', text: 'It goes up, then back down. The best one is at the top!' },
+    { from: 'student', text: 'So how do I know when to stop cutting?' },
     {
       from: 'tutor',
-      parts: ['Yes! And at the top the curve is flat, so its slope is 0. Step 3: differentiate and solve', <Maths key="d">{SLOPE} = 12({x} − 2)({x} − 6) = 0.</Maths>],
-      step: 2,
-      view: { mode: 'top' },
-      pause: 1500,
-    },
-    { from: 'student', text: 'x is 2 or 6. But if I cut 6 there’s no card left!' },
-    {
-      from: 'tutor',
-      parts: ['Well spotted, so it has to be 2. Step 4, a quick check: the slope is positive just before 2 and negative just after, so this is the most it can hold.'],
-      step: 3,
+      parts: ['Look at the slope of the curve. While it’s positive (+), cutting more gives you a bigger box. Once it’s negative (−), you’ve gone too far. In between it’s 0, and that’s the best cut.'],
       view: { mode: 'check' },
-      pause: 1800,
+      pause: 2800,
     },
-    { from: 'tutor', parts: ['Your turn. How many cm³ does the box hold when', <Maths key="two">{x} = 2?</Maths>], view: { mode: 'ask' } },
+    { from: 'student', text: 'How do I find exactly where it’s 0?' },
+    {
+      from: 'tutor',
+      parts: ['Use the derivative. The volume is', <Maths key="v"><V>V</V> = {x}(12 − 2{x})<Sup>2</Sup>,</Maths>, 'and its slope is', <Maths key="d">{SLOPE} = 12({x} − 2)({x} − 6).</Maths>, 'That’s 0 when x is 2 or 6.'],
+      view: { mode: 'top' },
+      pause: 2200,
+    },
+    { from: 'student', text: 'It can’t be 6, there’d be no card left. So it’s 2!' },
+    { from: 'tutor', parts: ['Yes, 2 cm! Now you try. Say you cut 3 cm instead, where the slope is −36. What is the minus sign telling you?'], view: { mode: 'ask' } },
   ],
   answers: [
-    { text: '64', feedback: 'That is the area of the base, 8 × 8. Now multiply by how tall the box is.' },
-    { text: '200', feedback: 'So close! You cut 2 cm from both ends, so each side of the base is 12 − 4.' },
-    { text: '128', feedback: 'Yes! 2 × 8 × 8 = 128 cm³, and no other cut can beat it.', correct: true },
-    { text: 'I’m stuck', feedback: 'No problem. Start with the base. After cutting 2 cm from both ends, how wide is it?' },
+    { text: 'Cut more', feedback: 'Find x = 3 on the curve. If you go right from there and cut more, does the volume go up or down?' },
+    { text: 'Cut less', feedback: 'Yes! Minus means V is going down as x grows, so go back. At x = 2 the box holds 128 cm³.', correct: true },
+    { text: 'The volume is negative', feedback: 'This box still holds 108 cm³. The slope isn’t the volume. It says which way the volume is going.' },
+    { text: 'I’m stuck', feedback: 'No problem. Look at the curve just to the right of x = 3. Is it going up or down?' },
   ],
   followUps: [
     {
-      ask: 'What if my card is a different size?',
-      reply: ['There’s a neat pattern! For any square of card, the best cut is one sixth of its width. For 12 cm that is 2 cm, and for 30 cm it would be 5 cm.'],
-      view: { mode: 'fold' },
-    },
-    {
-      ask: 'Can the second derivative check it too?',
-      reply: ['Yes! It is', <Maths key="dd">24{x} − 96,</Maths>, 'which is −48 at x = 2. Negative means the curve bends downward there, so you are at a maximum.'],
+      ask: 'Where does 128 come from?',
+      reply: ['Cutting 2 cm from both ends leaves a base of 8 by 8. The sides are 2 cm tall, so the box holds 8 × 8 × 2 = 128 cm³.'],
       view: { mode: 'top' },
     },
     {
-      ask: 'Who uses this in real life?',
-      reply: ['Anyone who wants the most from what they have. Companies choose the shape of cans and cartons this way, to use less material. It’s called optimization.'],
-      view: { mode: 'sizes' },
+      ask: 'How do I know 2 gives the most, not the least?',
+      reply: ['Check the sign on each side. Just before 2 the slope is +, so the volume is going up. Just after 2 it’s −, so it’s going down. Up and then down means a top.'],
+      view: { mode: 'check' },
+    },
+    {
+      ask: 'What if my card is a different size?',
+      reply: ['The same steps work, and there’s a pattern. The best cut is always one sixth of the width. For 12 cm that’s 2 cm, and for 30 cm it’s 5 cm.'],
+      view: { mode: 'fold' },
     },
   ],
   Picture,
@@ -297,9 +305,9 @@ export const BOX_LESSON: Lesson<View> = {
     const captions: Record<View['mode'], [React.ReactNode, React.ReactNode]> = {
       fold: ['Cut, fold, repeat', '12 cm card'],
       sizes: ['Every cut from 0 to 6', 'Volume V'],
-      top: ['Flat at the top', 'x = 2'],
-      check: ['Slope: + then 0 then −', 'A maximum'],
-      ask: ['Cut 2 cm', solved ? '128 cm³' : 'Volume = ?'],
+      top: ['Best cut: 2 cm', '128 cm³'],
+      check: ['Follow the sign', '+ 0 −'],
+      ask: solved ? ['Best cut: 2 cm', '128 cm³'] : ['Cut 3 cm', '108 cm³'],
     }
     return captions[mode]
   },

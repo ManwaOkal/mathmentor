@@ -1724,7 +1724,7 @@ Response:"""
             supabase, activity, searches_for(request.student_input, request.conversation_history, topic, step)
         ))
         
-        # Ask the tutor to follow the lesson plan, and to add graphs and answer choices
+        # Ask the tutor to follow the lesson plan, and to add pictures and answer choices
         if request.current_step is not None:
             prompt += lesson_instructions(lesson_plan, current_step)
         
@@ -1732,7 +1732,7 @@ Response:"""
         generator = ResponseGenerator()
         response = generator.generate_response(
             prompt=prompt,
-            max_tokens=700  # Room for a short reply and the lesson block
+            max_tokens=1000  # Room for a short reply and the lesson block, with a picture
         )
         response, lesson = split_reply(response, lesson_plan, current_step)
         
