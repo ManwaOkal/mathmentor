@@ -295,7 +295,7 @@ h1, h2, h3, h4, h5, h6 {
   animation: shine 8s infinite;
 }
 
-/* Product demos on the landing, For Teachers and For Students pages, and the student chat */
+/* Product demos on the public pages, and the student chat */
 @keyframes demo-word {
   from {
     opacity: 0;

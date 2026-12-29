@@ -3,9 +3,9 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
-import { User, ChevronDown } from 'lucide-react'
+import { User, ChevronDown, GraduationCap, School } from 'lucide-react'
 import { useAuth } from '../lib/auth/useAuth'
-import { useAccountMenu } from '../lib/auth/useAccountMenu'
+import { useAccountMenu, type AccountMenuItem } from '../lib/auth/useAccountMenu'
 import { UserRole } from '../lib/auth/types'
 import AccountForm, { ACCOUNT_TITLES, AccountMode } from './AccountForm'
 
@@ -76,8 +76,6 @@ export default function Auth() {
 
   // Calculate dropdown position and close when clicking outside
   useEffect(() => {
-    if (!user || !profile) return
-    
     const updatePosition = () => {
       if (buttonRef.current) {
         const rect = buttonRef.current.getBoundingClientRect()
@@ -95,8 +93,16 @@ export default function Auth() {
       }
     }
 
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setDropdownOpen(false)
+        buttonRef.current?.focus()
+      }
+    }
+
     if (dropdownOpen) {
       updatePosition()
+      document.addEventListener('keydown', handleEscape)
       window.addEventListener('resize', updatePosition)
       window.addEventListener('scroll', updatePosition, true)
       document.addEventListener('mousedown', handleClickOutside)
@@ -106,8 +112,38 @@ export default function Auth() {
       window.removeEventListener('resize', updatePosition)
       window.removeEventListener('scroll', updatePosition, true)
       document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleEscape)
     }
-  }, [dropdownOpen, user, profile])
+  }, [dropdownOpen])
+
+  // Drawn over the page, because the Navbar cuts off anything that hangs below it
+  const dropdown = (items: AccountMenuItem[]) =>
+    dropdownOpen && typeof window !== 'undefined' && createPortal(
+      <div
+        ref={dropdownRef}
+        className="hidden md:block fixed w-56 bg-white rounded-lg shadow-lg border border-slate-200 py-1 z-[9999]"
+        style={{
+          top: `${dropdownPosition.top}px`,
+          right: `${dropdownPosition.right}px`
+        }}
+      >
+        {items.map(({ label, icon: Icon, onSelect, disabled }) => (
+          <button
+            key={label}
+            onClick={() => {
+              setDropdownOpen(false)
+              onSelect()
+            }}
+            disabled={disabled}
+            className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Icon className="w-4 h-4" />
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>,
+      document.body
+    )
 
   if (loading) {
     return (
@@ -142,33 +178,7 @@ export default function Auth() {
           </button>
         </div>
 
-        {/* Dropdown menu - rendered via portal */}
-        {dropdownOpen && typeof window !== 'undefined' && createPortal(
-          <div 
-            ref={dropdownRef}
-            className="hidden md:block fixed w-56 bg-white rounded-lg shadow-lg border border-slate-200 py-1 z-[9999]"
-            style={{ 
-              top: `${dropdownPosition.top}px`,
-              right: `${dropdownPosition.right}px`
-            }}
-          >
-            {menu.map(({ label, icon: Icon, onSelect, disabled }) => (
-              <button
-                key={label}
-                onClick={() => {
-                  setDropdownOpen(false)
-                  onSelect()
-                }}
-                disabled={disabled}
-                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <Icon className="w-4 h-4" />
-                <span>{label}</span>
-              </button>
-            ))}
-          </div>,
-          document.body
-        )}
+        {dropdown(menu)}
       </>
     )
   }
@@ -178,15 +188,26 @@ export default function Auth() {
       {/* On small screens, Sign In is in the Navbar menu */}
       <div className="hidden md:flex items-center gap-3">
         <button
-          onClick={() => {
-            setMode('signin')
-            setIsOpen(true)
-          }}
-          className="px-4 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-all text-sm font-medium shadow-sm hover:shadow-md"
+          ref={buttonRef}
+          onClick={() => setDropdownOpen(!dropdownOpen)}
+          aria-expanded={dropdownOpen}
+          className="flex items-center gap-1.5 pl-4 pr-3 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-all text-sm font-medium shadow-sm hover:shadow-md"
         >
           Sign In
+          <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''}`} />
         </button>
       </div>
+      {dropdown([
+        {
+          label: 'Student or teacher',
+          icon: GraduationCap,
+          onSelect: () => {
+            setMode('signin')
+            setIsOpen(true)
+          }
+        },
+        { label: 'School administrator', icon: School, onSelect: () => router.push('/school') }
+      ])}
       {isOpen && typeof window !== 'undefined' && createPortal(
         <div 
           className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[9999] overflow-y-auto"

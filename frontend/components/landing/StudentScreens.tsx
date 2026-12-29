@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { BookOpen, CheckCircle2, ChevronRight, Clock, PlusCircle, Users } from 'lucide-react'
-import { AppBar, Caret, JOIN_CODE, pressable, Screen, useScreens } from './demoUi'
+import { AppBar, card, Caret, JOIN_CODE, pressable, Screen, useScreens } from './demoUi'
 import LessonPlayer from './LessonPlayer'
 import { BOX_LESSON } from './lessons/box'
 import { COASTER_LESSON } from './lessons/coaster'
@@ -14,8 +14,6 @@ import { typeText, useDemoPlayer, type Frame } from './useDemoPlayer'
  * device opens on its own screen, and the buttons lead to the others.
  * Names and scores are made up.
  */
-
-const card = 'rounded-md border border-slate-200 bg-white shadow-sm sm:rounded-lg'
 
 interface Activity {
   title: string

@@ -52,6 +52,14 @@ export function Caret() {
 export const pressable =
   'cursor-pointer transition active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1'
 
+export const card = 'rounded-md border border-slate-200 bg-white shadow-sm sm:rounded-lg'
+export const darkButton = `${pressable} flex items-center gap-1 whitespace-nowrap rounded-md bg-slate-900 px-3 py-2 text-[12px] font-medium text-white hover:bg-slate-700 sm:rounded-md sm:px-2.5 sm:py-1.5 sm:text-[11px]`
+export const lightButton = `${pressable} flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 py-2 text-[12px] font-medium text-slate-700 hover:border-slate-500 sm:rounded-md sm:px-2.5 sm:py-1.5 sm:text-[11px]`
+
+export function Spinner() {
+  return <span aria-hidden="true" className="h-3 w-3 flex-shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent" />
+}
+
 /**
  * For text fields in a demo. They are set at 16px and drawn smaller, because
  * iPhones zoom the whole page in on fields with smaller text.
@@ -107,6 +115,28 @@ export const JOIN_CODE = '7C4E9A'
 export type TeacherTab = 'Activities' | 'Fine-Tuning' | 'Analytics'
 const TEACHER_TABS: TeacherTab[] = ['Activities', 'Fine-Tuning', 'Analytics']
 
+/** The tabs under the app's top bar. */
+export function DemoTabs<Tab extends string>({ tabs, active, onSelect, children }: { tabs: Tab[]; active: Tab; onSelect: (tab: Tab) => void; children?: React.ReactNode }) {
+  return (
+    <div className="flex h-9 flex-shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-1 text-[12px] text-slate-600 sm:h-8 sm:gap-2 sm:px-2 sm:text-[11px]">
+      {tabs.map((tab) => (
+        <button
+          key={tab}
+          type="button"
+          onClick={() => onSelect(tab)}
+          aria-current={tab === active ? 'page' : undefined}
+          className={`${pressable} flex h-full flex-1 items-center justify-center border-b-2 px-1.5 sm:flex-none ${
+            tab === active ? 'border-slate-900 font-medium text-slate-900' : 'border-transparent hover:text-slate-900'
+          }`}
+        >
+          {tab}
+        </button>
+      ))}
+      {children}
+    </div>
+  )
+}
+
 /** The classroom tabs a teacher sees. */
 export function TeacherTabs({ active, code, onSelect }: { active: TeacherTab; code: string; onSelect: (tab: TeacherTab) => void }) {
   const [copied, setCopied] = useState(false)
@@ -122,20 +152,7 @@ export function TeacherTabs({ active, code, onSelect }: { active: TeacherTab; co
   }
 
   return (
-    <div className="flex h-9 flex-shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-1 text-[12px] text-slate-600 sm:h-8 sm:gap-2 sm:px-2 sm:text-[11px]">
-      {TEACHER_TABS.map((tab) => (
-        <button
-          key={tab}
-          type="button"
-          onClick={() => onSelect(tab)}
-          aria-current={tab === active ? 'page' : undefined}
-          className={`${pressable} flex h-full flex-1 items-center justify-center border-b-2 px-1.5 sm:flex-none ${
-            tab === active ? 'border-slate-900 font-medium text-slate-900' : 'border-transparent hover:text-slate-900'
-          }`}
-        >
-          {tab}
-        </button>
-      ))}
+    <DemoTabs tabs={TEACHER_TABS} active={active} onSelect={onSelect}>
       <button
         type="button"
         onClick={copyCode}
@@ -146,7 +163,7 @@ export function TeacherTabs({ active, code, onSelect }: { active: TeacherTab; co
         <strong className="font-semibold">{copied ? 'Copied' : code}</strong>
         {copied ? <Check className="h-2.5 w-2.5 text-green-700" aria-hidden="true" /> : <Share2 className="h-2.5 w-2.5" aria-hidden="true" />}
       </button>
-    </div>
+    </DemoTabs>
   )
 }
 

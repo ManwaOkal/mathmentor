@@ -15,7 +15,7 @@ const linkButton = `${submitClass} flex items-center justify-center`
 
 function SchoolSignIn() {
   const [mode, setMode] = useState<AccountMode>('signin')
-  const { title, subtitle } = mode === 'signin' ? { title: 'School Sign In', subtitle: 'For school administrators and teachers' } : ACCOUNT_TITLES[mode]
+  const { title, subtitle } = mode === 'signin' ? { title: 'School Sign In', subtitle: 'For school administrators' } : ACCOUNT_TITLES[mode]
   return (
     <SchoolCard title={title} subtitle={subtitle}>
       <AccountForm mode={mode} onModeChange={setMode} notice={linkNotice(emailLink.error)} inviteOnly returnTo="/school" />

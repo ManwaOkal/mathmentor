@@ -39,8 +39,7 @@ export default function Navbar({
   const siteLinks = [
     { href: '/teachers', label: 'For Teachers' },
     { href: '/students', label: 'For Students' },
-    // Once signed in, it's in the account menu
-    ...(!user && !loading ? [{ href: '/school', label: 'School Sign In' }] : []),
+    { href: '/schools', label: 'For Schools' },
   ]
 
   return (
@@ -75,29 +74,23 @@ export default function Navbar({
                 />
               </Link>
               
-              {/* Desktop Navigation */}
-              <div className="hidden md:flex items-center gap-2">
+              {/* Desktop Navigation: a line under the page you're on, and under the one you point at */}
+              <div className="hidden md:flex self-stretch items-center gap-6 lg:gap-8">
                 {siteLinks.map(({ href, label }) => (
                   <Link
                     key={href}
                     href={href}
-                    className={`relative whitespace-nowrap text-sm font-medium px-3 lg:px-4 py-2 rounded-lg transition-all duration-300 group ${
+                    aria-current={pathname === href ? 'page' : undefined}
+                    className={`relative whitespace-nowrap py-2 text-[15px] font-medium transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:origin-left after:rounded-full after:bg-slate-900 after:transition-transform after:duration-200 ${
                       pathname === href
-                        ? 'text-slate-900 bg-gradient-to-br from-slate-100 to-slate-50 font-semibold shadow-md shadow-slate-200/50'
-                        : 'text-slate-700 hover:text-slate-900 hover:bg-gradient-to-br hover:from-slate-50 hover:to-white'
+                        ? 'text-slate-900 after:scale-x-100'
+                        : 'text-slate-600 hover:text-slate-900 after:scale-x-0 hover:after:scale-x-100 focus-visible:after:scale-x-100'
                     }`}
                   >
-                    {pathname === href && (
-                      <span className="absolute inset-0 rounded-lg bg-gradient-to-r from-blue-500/20 via-purple-500/20 to-pink-500/20 opacity-50 blur-sm"></span>
-                    )}
-                    <span className="relative">{label}</span>
-                    {pathname !== href && (
-                      <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-gradient-to-r from-blue-500 to-purple-500 transition-all duration-300 group-hover:w-full"></span>
-                    )}
+                    {label}
                   </Link>
                 ))}
               </div>
-              
             </>
           )}
         </div>
@@ -138,26 +131,34 @@ export default function Navbar({
                 key={href}
                 href={href}
                 onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center px-3 py-2 rounded-lg transition-all duration-200 ${
-                  pathname === href
-                    ? 'text-slate-900 bg-slate-100 font-semibold'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                aria-current={pathname === href ? 'page' : undefined}
+                className={`flex items-center border-l-2 px-3 py-2.5 text-base font-medium transition-colors ${
+                  pathname === href ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <span className="text-sm font-medium">{label}</span>
+                {label}
               </Link>
             ))}
             {showSignIn && (
-              <button
-                onClick={() => {
-                  setMobileMenuOpen(false)
-                  // Auth, in the right content, opens the sign-in window
-                  window.dispatchEvent(new CustomEvent('openAuth'))
-                }}
-                className="w-full px-4 py-3 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors text-sm font-medium"
-              >
-                Sign In
-              </button>
+              <>
+                <button
+                  onClick={() => {
+                    setMobileMenuOpen(false)
+                    // Auth, in the right content, opens the sign-in window
+                    window.dispatchEvent(new CustomEvent('openAuth'))
+                  }}
+                  className="w-full px-4 py-3 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors text-sm font-medium"
+                >
+                  Sign In
+                </button>
+                <Link
+                  href="/school"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block w-full px-4 py-3 border border-slate-300 text-slate-900 text-center rounded-lg hover:bg-slate-50 transition-colors text-sm font-medium"
+                >
+                  School Administrator Sign In
+                </Link>
+              </>
             )}
             {accountMenu.length > 0 && (
               <div className={leftContent ? '' : 'pt-3 border-t border-slate-200'}>

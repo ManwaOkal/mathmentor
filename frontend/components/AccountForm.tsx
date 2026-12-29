@@ -217,7 +217,12 @@ export default function AccountForm({ mode, onModeChange, onSignedIn, notice, fo
 
       <div className="text-sm text-slate-600 text-center space-y-1">
         {mode === 'signin' && inviteOnly ? (
-          <p>New here? Open the invite link you were sent.</p>
+          <>
+            <p>New here? Open the invite link you were sent.</p>
+            <p>
+              Student or teacher? <Link href="/login" className={linkClass}>Sign in here</Link>
+            </p>
+          </>
         ) : mode === 'signin' ? (
           <p>
             {forSchool ? 'New to MathMentor?' : 'New student?'}{' '}

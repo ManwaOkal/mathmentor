@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, BookOpen, Brain, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, FileText, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react'
 import { MAX_PLAN_STEPS, toPlanSteps } from '@/lib/lesson'
-import { AppBar, Caret, fieldBox, JOIN_CODE, pressable, Screen, smallField, TEACHER, TeacherTabs, useScreens, type TeacherTab } from './demoUi'
+import { AppBar, card, Caret, darkButton, fieldBox, JOIN_CODE, lightButton, pressable, Screen, smallField, Spinner, TEACHER, TeacherTabs, useScreens, type TeacherTab } from './demoUi'
 import LessonPlayer from './LessonPlayer'
 import { SOLIDS_LESSON } from './lessons/solids'
 import { averageOf, LEVELS, MOMENTS, resultsFor, ROOMS, STUDENTS, type Activity, type Level, type Room, type Student } from './teacherDemoData'
@@ -15,9 +15,6 @@ import { typeText, useDemoPlayer, type Frame } from './useDemoPlayer'
  * screen, and the buttons lead to the others.
  */
 
-const card = 'rounded-md border border-slate-200 bg-white shadow-sm sm:rounded-lg'
-const darkButton = `${pressable} flex items-center gap-1 whitespace-nowrap rounded-md bg-slate-900 px-3 py-2 text-[12px] font-medium text-white hover:bg-slate-700 sm:rounded-md sm:px-2.5 sm:py-1.5 sm:text-[11px]`
-const lightButton = `${pressable} flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 py-2 text-[12px] font-medium text-slate-700 hover:border-slate-500 sm:rounded-md sm:px-2.5 sm:py-1.5 sm:text-[11px]`
 const iconButton = `${pressable} -my-1.5 flex-shrink-0 rounded p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900`
 
 interface Nav {
@@ -128,10 +125,6 @@ function Field({ label, value, hint, active, tall }: { label: string; value: str
       </div>
     </div>
   )
-}
-
-function Spinner() {
-  return <span aria-hidden="true" className="h-3 w-3 flex-shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent" />
 }
 
 function TutorAvatar() {
