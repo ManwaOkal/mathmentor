@@ -17,8 +17,8 @@ const STEPS: DemoStep[] = [
     note: { paper: 'blue', sketch: 'tangent', formula: 'limit' },
   },
   {
-    title: 'List Your Grades and Classes',
-    text: 'Add a grade, then type all of its classes at once with commas between them.',
+    title: 'Add Your Grades and Classes',
+    text: 'Tap the grades you have and how many classes are in each one. The classes get their names by themselves, and one tap adds another.',
     demo: <SchoolDemo start="classes" />,
     note: { paper: 'green', sketch: 'strips', formula: 'area' },
   },

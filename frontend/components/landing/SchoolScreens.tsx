@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Mail, MessageCircle, Plus, School as SchoolIcon, X } from 'lucide-react'
+import { CLASS_COUNTS, className, gradeChoices, lettersFor, listOf, nextClass } from '@/lib/gradeNames'
 import { countOf } from '@/lib/school'
 import { AppBar, card, Caret, darkButton, DemoTabs, fieldBox, lightButton, pressable, Screen, smallField, TEACHER, useScreens } from './demoUi'
 import { typeText, useDemoPlayer, type Frame } from './useDemoPlayer'
@@ -45,26 +46,30 @@ type SchoolTab = 'Invites' | 'Classes' | 'Teachers'
 const TABS: SchoolTab[] = ['Invites', 'Classes', 'Teachers']
 const TAB_SCREENS: Record<SchoolTab, SchoolScreen> = { Invites: 'invites', Classes: 'classes', Teachers: 'teachers' }
 
+const emptyClass = (name: string): Class => ({ name, teacher: null, code: null, students: 0 })
+
 /** The school as it is by the time each device picks up the story. */
 function schoolAt(start: SchoolScreen): School {
   const joined = start !== 'invites' && start !== 'join'
+  const listed = start === 'assign' || start === 'teachers'
   const newClass = (name: string, index: number): Class =>
-    start === 'teachers'
-      ? { name, teacher: index ? NEW_TEACHER : TEACHER, code: CODES[index], students: [34, 29, 31][index] }
-      : { name, teacher: null, code: null, students: 0 }
+    start === 'teachers' ? { name, teacher: index ? NEW_TEACHER : TEACHER, code: CODES[index], students: [34, 29, 31][index] } : emptyClass(name)
   return {
     staff: [{ name: ADMIN, admin: true }, { name: TEACHER, admin: false }, ...(joined ? [{ name: NEW_TEACHER, admin: false }] : [])],
     invites: start === 'join' ? [NEW_TEACHER, OTHER_TEACHER] : [OTHER_TEACHER],
-    grades: [
-      {
-        name: 'Grade 11',
-        classes: [
-          { name: '11A', teacher: TEACHER, code: '2B8F1D', students: 32 },
-          { name: '11B', teacher: ADMIN, code: '9E60C3', students: 30 },
-        ],
-      },
-      { name: 'Grade 12', classes: start === 'assign' || start === 'teachers' ? NEW_CLASSES.map(newClass) : [] },
-    ],
+    grades: listed
+      ? [
+          {
+            name: 'Grade 11',
+            classes: [
+              { name: '11A', teacher: TEACHER, code: '2B8F1D', students: 32 },
+              { name: '11B', teacher: ADMIN, code: '9E60C3', students: 30 },
+              { name: '11C', teacher: NEW_TEACHER, code: '5B7A0D', students: 28 },
+            ],
+          },
+          { name: 'Grade 12', classes: NEW_CLASSES.map(newClass) },
+        ]
+      : [],
   }
 }
 
@@ -114,14 +119,14 @@ function useExample(frames: Frame<Example>[], plays: boolean, onSend: (text: str
   }
 }
 
-function ExampleField({ example, label, hint, maxLength = 40 }: { example: ReturnType<typeof useExample>; label: string; hint: string; maxLength?: number }) {
+function ExampleField({ example, label, hint }: { example: ReturnType<typeof useExample>; label: string; hint: string }) {
   const { text, typing, onType } = example
   return (
     <div className={`${fieldBox} h-9 min-w-0 flex-1 sm:h-[30px] ${typing ? 'ring-2 ring-blue-100' : ''}`}>
       <input
         type="text"
         value={text}
-        maxLength={maxLength}
+        maxLength={40}
         onFocus={() => onType(text)}
         onChange={(event) => onType(event.target.value)}
         placeholder={typing ? '' : hint}
@@ -358,7 +363,85 @@ function Join({ name, onJoin, onHome, onDone }: { name: string; onJoin: (name: s
 
 /* ---------- Grades, classes and who teaches them ---------- */
 
-const CLASS_FRAMES = writeExample(NEW_CLASSES.join(', '))
+interface Setup {
+  picked: string[]
+  count: number
+}
+
+const SETUP_FRAMES: Frame<Setup & { pressed: boolean; sent: boolean }>[] = [
+  { state: { picked: [], count: 1, pressed: false, sent: false }, hold: 1300 },
+  { state: { picked: ['Grade 11'], count: 1, pressed: false, sent: false }, hold: 700 },
+  { state: { picked: ['Grade 11', 'Grade 12'], count: 1, pressed: false, sent: false }, hold: 1000 },
+  { state: { picked: ['Grade 11', 'Grade 12'], count: 3, pressed: false, sent: false }, hold: 1500 },
+  { state: { picked: ['Grade 11', 'Grade 12'], count: 3, pressed: true, sent: false }, hold: 200 },
+  { state: { picked: ['Grade 11', 'Grade 12'], count: 3, pressed: false, sent: true }, hold: 0 },
+]
+
+/** Adds grades and their classes together. Plays an example until a visitor picks something. */
+function AddGrades({ taken, plays, onAdd, onClose }: { taken: string[]; plays: boolean; onAdd: (grades: string[], count: number) => void; onClose?: () => void }) {
+  const [own, setOwn] = useState<Setup | null>(plays ? null : { picked: [], count: 1 })
+  const { ref, state } = useDemoPlayer(SETUP_FRAMES, { paused: own !== null })
+  const add = useRef(onAdd)
+  add.current = onAdd
+  const { picked, count } = own ?? state
+  const sent = own === null && state.sent
+
+  useEffect(() => {
+    if (sent) add.current(picked, count)
+  }, [sent, picked, count])
+
+  const choices = gradeChoices(taken)
+  const grades = choices.flat().filter((name) => picked.includes(name))
+  const classes = grades.flatMap((grade) => lettersFor(count).map((letter) => className(grade, letter)))
+  const chip = (on: boolean) => `${on ? darkButton : lightButton} justify-center !px-2.5`
+
+  return (
+    <div ref={ref} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+      <div role="group" aria-label="Grades" className="space-y-1.5">
+        <div className="text-[12px] font-semibold text-slate-900 sm:text-[11px]">Which grades do you have?</div>
+        {choices.map((set) => (
+          <div key={set[0]} className="flex flex-wrap gap-1.5">
+            {set.map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={picked.includes(name)}
+                onClick={() => setOwn({ count, picked: picked.includes(name) ? picked.filter((one) => one !== name) : [...picked, name] })}
+                className={chip(picked.includes(name))}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div role="group" aria-label="Classes in each grade" className="space-y-1.5">
+        <div className="text-[12px] font-semibold text-slate-900 sm:text-[11px]">How many classes in each grade?</div>
+        <div className="flex gap-1.5">
+          {CLASS_COUNTS.map((number) => (
+            <button key={number} type="button" aria-pressed={number === count} onClick={() => setOwn({ picked, count: number })} className={`${chip(number === count)} min-w-[34px]`}>
+              {number}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="mt-auto flex flex-wrap items-center gap-2 sm:mt-1">
+        <button
+          type="button"
+          disabled={!grades.length}
+          onClick={() => onAdd(grades, count)}
+          className={`${darkButton} disabled:cursor-not-allowed disabled:opacity-60 ${own === null && state.pressed ? 'scale-95' : ''}`}
+        >
+          {grades.length ? `Add ${countOf(grades.length, 'Grade', 'Grades')}` : 'Add Grades'}
+        </button>
+        {onClose && <button type="button" onClick={onClose} className={lightButton}>Cancel</button>}
+        <span aria-live="polite" className="min-h-[1.4em] w-full text-[12px] sm:w-auto sm:text-[11px]">
+          {classes.length > 0 && <>You&apos;ll get {listOf(classes)}</>}
+        </span>
+      </div>
+    </div>
+  )
+}
 
 /** How many of the new classes have a teacher, and the one being given one. */
 const ASSIGN_FRAMES: Frame<{ given: number; choosing: string | null }>[] = [
@@ -370,10 +453,12 @@ const ASSIGN_FRAMES: Frame<{ given: number; choosing: string | null }>[] = [
 ]
 const ASSIGNED = [TEACHER, NEW_TEACHER]
 
-type Give = (className: string, teacher: string) => void
+type Give = (name: string, teacher: string) => void
 
-function Classes({ school, plays, start, onAdd, onAddGrade, onGive, ...nav }: Nav & { start: 'classes' | 'assign'; onAdd: (grade: string, names: string[]) => void; onAddGrade: (name: string) => void; onGive: Give }) {
+function Classes({ school, plays, start, onAdd, onAddGrades, onGive, ...nav }: Nav & { start: 'classes' | 'assign'; onAdd: (grade: string, name: string) => void; onAddGrades: (names: string[], count: number) => void; onGive: Give }) {
   const [touched, setTouched] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const empty = school.grades.length === 0
   const assigning = plays && start === 'assign'
   const { ref, state } = useDemoPlayer(ASSIGN_FRAMES, { finished: !assigning, paused: touched })
   const give = useRef(onGive)
@@ -383,38 +468,55 @@ function Classes({ school, plays, start, onAdd, onAddGrade, onGive, ...nav }: Na
     if (assigning) ASSIGNED.slice(0, state.given).forEach((teacher, index) => give.current(NEW_CLASSES[index], teacher))
   }, [assigning, state.given])
 
-  const nextGrade = ['Grade 10', 'Grade 9'].find((name) => !school.grades.some((grade) => grade.name === name))
   return (
     <div ref={ref} className="h-full">
-      <Screen label="A school administrator lists the classes in each grade and chooses who teaches them">
+      <Screen label="A school administrator picks the school's grades, and chooses who teaches each class">
         <SchoolBar active="Classes" {...nav} />
         <div className="flex min-h-0 flex-1 flex-col gap-2.5 px-3 py-3 sm:px-4">
           <div className="flex items-center justify-between gap-2">
             <div className="whitespace-nowrap text-[13px] font-bold text-slate-900 sm:text-sm">Grades and classes</div>
-            {nextGrade && (
-              <button type="button" onClick={() => onAddGrade(nextGrade)} className={`${lightButton} !py-1.5 sm:!py-1`}>
+            {!empty && !adding && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTouched(true)
+                  setAdding(true)
+                }}
+                className={`${lightButton} !py-1.5 sm:!py-1`}
+              >
                 <Plus className="h-3 w-3" aria-hidden="true" />
-                Add {nextGrade}
+                Add Grades
               </button>
             )}
           </div>
-          <div className="-m-1 grid min-h-0 flex-1 content-start gap-2.5 overflow-y-auto p-1 sm:grid-cols-2 sm:gap-3">
-            {school.grades.map((grade) => (
-              <GradeCard
-                key={grade.name}
-                grade={grade}
-                staff={school.staff.map(({ name }) => name)}
-                plays={plays && start === 'classes' && grade.name === 'Grade 12'}
-                choosing={touched ? null : state.choosing}
-                onAdd={(names) => onAdd(grade.name, names)}
-                onGive={(className, teacher) => {
-                  setTouched(true)
-                  onGive(className, teacher)
-                }}
-                onTouch={() => setTouched(true)}
-              />
-            ))}
-          </div>
+          {empty || adding ? (
+            <AddGrades
+              taken={school.grades.map((grade) => grade.name)}
+              plays={plays && start === 'classes' && empty}
+              onAdd={(names, count) => {
+                onAddGrades(names, count)
+                setAdding(false)
+              }}
+              onClose={empty ? undefined : () => setAdding(false)}
+            />
+          ) : (
+            <div className="-m-1 grid min-h-0 flex-1 auto-rows-max content-start gap-2.5 overflow-y-auto p-1 sm:grid-cols-2 sm:gap-3">
+              {school.grades.map((grade) => (
+                <GradeCard
+                  key={grade.name}
+                  grade={grade}
+                  staff={school.staff.map(({ name }) => name)}
+                  choosing={touched ? null : state.choosing}
+                  onAdd={(name) => onAdd(grade.name, name)}
+                  onGive={(name, teacher) => {
+                    setTouched(true)
+                    onGive(name, teacher)
+                  }}
+                  onTouch={() => setTouched(true)}
+                />
+              ))}
+            </div>
+          )}
         </div>
       </Screen>
     </div>
@@ -424,17 +526,16 @@ function Classes({ school, plays, start, onAdd, onAddGrade, onGive, ...nav }: Na
 interface GradeCardProps {
   grade: Grade
   staff: string[]
-  plays: boolean
   choosing: string | null
-  onAdd: (names: string[]) => void
+  onAdd: (name: string) => void
   onGive: Give
   onTouch: () => void
 }
 
-function GradeCard({ grade, staff, plays, choosing, onAdd, onGive, onTouch }: GradeCardProps) {
-  const example = useExample(CLASS_FRAMES, plays, (text) => onAdd(text.split(',').map((name) => name.trim()).filter(Boolean)))
+function GradeCard({ grade, staff, choosing, onAdd, onGive, onTouch }: GradeCardProps) {
+  const next = nextClass(grade.name, grade.classes.map((row) => row.name))
   return (
-    <div ref={example.ref} className={`${card} demo-rise self-start overflow-hidden`}>
+    <div className={`${card} demo-rise self-start overflow-hidden`}>
       <div className="border-b border-slate-200 bg-slate-100 px-2.5 py-1.5 text-[12px] font-semibold text-slate-900 sm:text-[11px]">
         {grade.name} <span className="ml-1 font-normal text-slate-600">{countOf(grade.classes.length, 'class', 'classes')}</span>
       </div>
@@ -443,10 +544,16 @@ function GradeCard({ grade, staff, plays, choosing, onAdd, onGive, onTouch }: Gr
           <ClassRow key={row.name} row={row} index={index} staff={staff} choosing={choosing === row.name} onGive={onGive} onTouch={onTouch} />
         ))}
       </ul>
-      <form onSubmit={example.onSubmit} className={`flex gap-1.5 p-1.5 ${grade.classes.length ? 'border-t border-slate-100' : ''}`}>
-        <ExampleField example={example} label={`Classes to add to ${grade.name}`} hint="Add classes" />
-        <button type="submit" aria-label={`Add classes to ${grade.name}`} className={`${lightButton} ${example.pressed ? 'scale-95 !border-slate-900' : ''}`}>Add</button>
-      </form>
+      {next && (
+        <button
+          type="button"
+          onClick={() => onAdd(next)}
+          className={`${pressable} flex w-full items-center gap-1 border-t border-slate-100 px-2.5 py-2 text-[12px] font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 focus-visible:ring-inset active:scale-[0.99] sm:py-1.5 sm:text-[11px]`}
+        >
+          <Plus className="h-3 w-3" aria-hidden="true" />
+          Add {next}
+        </button>
+      )}
     </div>
   )
 }
@@ -644,30 +751,29 @@ export default function SchoolDemo({ start }: { start: SchoolScreen }) {
       staff: now.staff.some((person) => person.name === name) ? now.staff : [...now.staff, { name, admin: false }],
     }))
 
-  const addClasses = (gradeName: string, names: string[]) => {
-    const taken = school.grades.flatMap((grade) => grade.classes.map((row) => row.name))
-    const added = names.filter((name, index) => !taken.includes(name) && names.indexOf(name) === index)
-    if (!added.length) return
-    setSchool((now) => ({
-      ...now,
-      grades: now.grades.map((grade) =>
-        grade.name === gradeName ? { ...grade, classes: [...grade.classes, ...added.map((name) => ({ name, teacher: null, code: null, students: 0 }))] } : grade
-      ),
-    }))
-    setSaid(added.length === 1 ? `${added[0]} added to ${gradeName}.` : `${added.length} classes added to ${gradeName}.`)
+  const addGrades = (names: string[], count: number) => {
+    const added = names.map((name) => ({ name, classes: lettersFor(count).map((letter) => emptyClass(className(name, letter))) }))
+    const rest = school.grades.filter((grade) => !names.includes(grade.name))
+    setSchool((now) => ({ ...now, grades: [...rest, ...added].sort((one, other) => one.name.localeCompare(other.name, undefined, { numeric: true })) }))
+    setSaid(`${countOf(names.length, 'grade', 'grades')} and ${countOf(names.length * count, 'class', 'classes')} added.`)
   }
 
-  const giveClass: Give = (className, teacher) => {
+  const addClass = (gradeName: string, name: string) => {
+    setSchool((now) => ({ ...now, grades: now.grades.map((grade) => (grade.name === gradeName ? { ...grade, classes: [...grade.classes, emptyClass(name)] } : grade)) }))
+    setSaid(`${name} added to ${gradeName}.`)
+  }
+
+  const giveClass: Give = (name, teacher) => {
     setSchool((now) => {
       const used = now.grades.flatMap((grade) => grade.classes.map((row) => row.code))
       // A visitor can make more classes than there are codes
       const code = CODES.find((other) => !used.includes(other)) ?? CODES[0]
       return {
         ...now,
-        grades: now.grades.map((grade) => ({ ...grade, classes: grade.classes.map((row) => (row.name === className ? { ...row, teacher, code: row.code ?? code } : row)) })),
+        grades: now.grades.map((grade) => ({ ...grade, classes: grade.classes.map((row) => (row.name === name ? { ...row, teacher, code: row.code ?? code } : row)) })),
       }
     })
-    setSaid(`${teacher} now teaches ${className}.`)
+    setSaid(`${teacher} now teaches ${name}.`)
   }
 
   const setRole = (name: string, admin: boolean) => {
@@ -702,8 +808,8 @@ export default function SchoolDemo({ start }: { start: SchoolScreen }) {
         <Classes
           {...nav}
           start={screen}
-          onAdd={addClasses}
-          onAddGrade={(name) => setSchool((now) => ({ ...now, grades: [{ name, classes: [] }, ...now.grades] }))}
+          onAdd={addClass}
+          onAddGrades={addGrades}
           onGive={giveClass}
         />
       )}

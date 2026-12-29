@@ -6,6 +6,7 @@ import { SchoolInvite, dayOf, inviteLink, inviteMessage } from '@/lib/school'
 const smallButton = 'px-3 py-2 text-sm font-medium rounded-lg border transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
 export const plainButton = `${smallButton} border-slate-200 text-slate-700 hover:bg-slate-50`
 export const solidButton = `${smallButton} border-slate-900 bg-slate-900 text-white hover:bg-slate-800`
+export const darkButton = 'px-5 py-2.5 bg-slate-900 text-white rounded-lg hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium min-h-[44px]'
 export const dangerButton = `${smallButton} border-red-600 bg-red-600 text-white hover:bg-red-700`
 
 interface InviteListProps {

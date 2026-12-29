@@ -1,14 +1,13 @@
 'use client'
 
 import { useId, useState } from 'react'
+import { Plus } from 'lucide-react'
 import { inputClass } from '@/components/AccountForm'
+import GradePicker from './GradePicker'
 import { plainButton, solidButton } from './InviteList'
 import { api } from '@/lib/api'
-import { SchoolClass, SchoolGrade, SchoolPerson, countOf } from '@/lib/school'
-
-const darkButton = 'px-5 py-2.5 bg-slate-900 text-white rounded-lg hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium min-h-[44px]'
-
-type Change = (request: () => Promise<unknown>, done: string) => Promise<boolean>
+import { nextClass, splitNames } from '@/lib/gradeNames'
+import { Change, SchoolClass, SchoolGrade, SchoolPerson, countOf } from '@/lib/school'
 
 interface GradeListProps {
   grades: SchoolGrade[]
@@ -23,26 +22,29 @@ const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompar
 /** The school's grades, the classes in each one, and who teaches them. */
 export default function GradeList({ grades, people, busy, change }: GradeListProps) {
   const id = useId()
-  const [name, setName] = useState('')
-
-  const add = async (event: React.FormEvent) => {
-    event.preventDefault()
-    const grade = name.trim()
-    if (!grade) return
-    if (await change(() => api.createGrade(grade), `${grade} added. Now list its classes.`)) setName('')
-  }
+  const [adding, setAdding] = useState(false)
+  const empty = grades.length === 0
 
   return (
     <section aria-labelledby={id} className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
-      <h2 id={id} className="text-lg font-semibold text-slate-900">Grades and classes</h2>
-      <p className="mt-1 text-sm text-slate-600">List the classes in each grade, then choose who teaches each one. Students join with the class code.</p>
-      <form onSubmit={add} className="mt-4 flex flex-col sm:flex-row gap-3">
-        <label htmlFor={`${id}-name`} className="sr-only">Grade</label>
-        <input id={`${id}-name`} type="text" value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} autoComplete="off" placeholder="Grade 9 or Form 2" className={`${inputClass} sm:flex-1`} />
-        <button type="submit" disabled={busy} className={darkButton}>Add Grade</button>
-      </form>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 id={id} className="text-lg font-semibold text-slate-900">Grades and classes</h2>
+          <p className="mt-1 text-sm text-slate-600">{empty ? 'Tap what your school has. You can change it later.' : 'Choose who teaches each class. Students join with its code.'}</p>
+        </div>
+        {!empty && !adding && (
+          <button type="button" disabled={busy} onClick={() => setAdding(true)} className={`${plainButton} inline-flex flex-shrink-0 items-center gap-1.5`}>
+            <Plus className="h-4 w-4" />
+            Add Grades
+          </button>
+        )}
+      </div>
 
-      {grades.length > 0 && (
+      {(empty || adding) && (
+        <GradePicker taken={grades.map((grade) => grade.name)} busy={busy} change={change} onClose={empty ? undefined : () => setAdding(false)} />
+      )}
+
+      {!empty && (
         <ul className="mt-6 space-y-4">
           {[...grades].sort(byName).map((grade) => (
             <GradeCard key={grade.grade_id} grade={grade} people={people} busy={busy} change={change} />
@@ -53,25 +55,36 @@ export default function GradeList({ grades, people, busy, change }: GradeListPro
   )
 }
 
+/** Takes a grade off the list, with its classes. The server refuses once a class is in use. */
+async function deleteGrade(grade: SchoolGrade) {
+  for (const { class_id } of grade.classes) await api.deleteClass(class_id)
+  await api.deleteGrade(grade.grade_id)
+}
+
 function GradeCard({ grade, people, busy, change }: { grade: SchoolGrade; people: SchoolPerson[]; busy: boolean; change: Change }) {
   const id = useId()
-  const [typed, setTyped] = useState('')
+  const [typed, setTyped] = useState<string | null>(null)
+  const next = nextClass(grade.name, grade.classes.map((row) => row.name))
+  const typing = typed !== null || !next
 
-  const add = async (event: React.FormEvent) => {
+  const add = (names: string[]) =>
+    change(() => api.createClasses(grade.grade_id, names), names.length === 1 ? `${names[0]} added to ${grade.name}.` : `${names.length} classes added to ${grade.name}.`)
+
+  const addTyped = async (event: React.FormEvent) => {
     event.preventDefault()
-    const names = typed.split(',').map((name) => name.trim()).filter(Boolean)
-    if (!names.length) return
-    if (await change(() => api.createClasses(grade.grade_id, names), names.length === 1 ? `${names[0]} added to ${grade.name}.` : `${names.length} classes added to ${grade.name}.`)) setTyped('')
+    const names = splitNames(typed ?? '')
+    if (names.length && (await add(names))) setTyped(null)
   }
 
   return (
     <li className="border border-slate-200 rounded-lg">
       <div className="flex items-center gap-3 px-4 py-3 bg-slate-50 rounded-t-lg border-b border-slate-200">
         <h3 className="flex-1 min-w-0 font-semibold text-slate-900 [overflow-wrap:anywhere]">
-          {grade.name} <span className="ml-1 text-sm font-normal text-slate-500">{countOf(grade.classes.length, 'class', 'classes')}</span>
+          {grade.name} <span className="ml-1 text-sm font-normal text-slate-600">{countOf(grade.classes.length, 'class', 'classes')}</span>
         </h3>
-        {grade.classes.length === 0 && (
-          <button type="button" disabled={busy} onClick={() => change(() => api.deleteGrade(grade.grade_id), `${grade.name} has been deleted.`)} aria-label={`Delete ${grade.name}`} className={`${plainButton} bg-white`}>
+        {/* A class has a code once it has had a teacher */}
+        {grade.classes.every((row) => !row.join_code) && (
+          <button type="button" disabled={busy} onClick={() => change(() => deleteGrade(grade), `${grade.name} has been deleted.`)} aria-label={`Delete ${grade.name}`} className={`${plainButton} bg-white`}>
             Delete
           </button>
         )}
@@ -81,11 +94,26 @@ function GradeCard({ grade, people, busy, change }: { grade: SchoolGrade; people
           <ClassRow key={row.class_id} row={row} people={people} busy={busy} change={change} />
         ))}
       </ul>
-      <form onSubmit={add} className={`flex gap-2 p-4 ${grade.classes.length ? 'border-t border-slate-100' : ''}`}>
-        <label htmlFor={id} className="sr-only">Classes to add to {grade.name}</label>
-        <input id={id} type="text" value={typed} onChange={(e) => setTyped(e.target.value)} required autoComplete="off" placeholder="Add classes, such as 9A, 9B, 9C" className={`${inputClass} flex-1 min-w-0`} />
-        <button type="submit" disabled={busy} aria-label={`Add classes to ${grade.name}`} className={`${plainButton} px-4`}>Add</button>
-      </form>
+      <div className={`px-4 py-3 ${grade.classes.length ? 'border-t border-slate-100' : ''}`}>
+        {typing ? (
+          <form onSubmit={addTyped} className="flex gap-2">
+            <label htmlFor={id} className="sr-only">Classes to add to {grade.name}</label>
+            <input id={id} type="text" autoFocus={typed !== null} value={typed ?? ''} onChange={(e) => setTyped(e.target.value)} required maxLength={200} autoComplete="off" placeholder="Class name" className={`${inputClass} flex-1 min-w-0`} />
+            <button type="submit" disabled={busy} aria-label={`Add classes to ${grade.name}`} className={`${plainButton} px-4`}>Add</button>
+            {next && <button type="button" onClick={() => setTyped(null)} className={plainButton}>Cancel</button>}
+          </form>
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button type="button" disabled={busy} onClick={() => add([next])} className={`${plainButton} inline-flex items-center gap-1.5`}>
+              <Plus className="h-4 w-4" />
+              Add {next}
+            </button>
+            <button type="button" onClick={() => setTyped('')} aria-label={`Add a class with another name to ${grade.name}`} className="py-2 text-sm font-medium text-slate-600 underline underline-offset-2 hover:text-slate-900">
+              Another name
+            </button>
+          </div>
+        )}
+      </div>
     </li>
   )
 }

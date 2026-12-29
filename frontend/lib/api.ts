@@ -1451,7 +1451,7 @@ class ApiClient {
     return this.request(`/api/school/members/${userId}`, { method: 'DELETE' })
   }
 
-  async createGrade(name: string): Promise<unknown> {
+  async createGrade(name: string): Promise<{ grade_id: string }> {
     return this.request('/api/school/grades', { method: 'POST', body: JSON.stringify({ name }) })
   }
 

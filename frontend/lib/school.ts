@@ -92,6 +92,9 @@ export function requestMessage(error: unknown): string {
   return !message || TECHNICAL.test(message) ? "We couldn't reach MathMentor just now. Please try again in a minute." : message
 }
 
+/** Makes a change, then says `done`. False if it didn't work. */
+export type Change = (request: () => Promise<unknown>, done: string) => Promise<boolean>
+
 /** Makes one change at a time, then shows things as they now are. */
 export function useChange(reload: () => Promise<void>) {
   const [busy, setBusy] = useState(false)
@@ -99,7 +102,7 @@ export function useChange(reload: () => Promise<void>) {
   const [toast, say] = useState('')
   const closeToast = useCallback(() => say(''), [])
 
-  const change = async (request: () => Promise<unknown>, done: string) => {
+  const change: Change = async (request, done) => {
     setError('')
     setBusy(true)
     try {
@@ -109,6 +112,8 @@ export function useChange(reload: () => Promise<void>) {
       return true
     } catch (problem) {
       setError(requestMessage(problem))
+      // Part of it may have worked, or someone else got there first
+      await reload()
       return false
     } finally {
       setBusy(false)
