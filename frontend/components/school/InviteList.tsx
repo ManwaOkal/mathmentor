@@ -1,7 +1,7 @@
 'use client'
 
 import { Copy } from 'lucide-react'
-import { SchoolInvite, dayOf, inviteLink, inviteMessage } from '@/lib/school'
+import { SchoolInvite, copyText, dayOf, inviteLink, inviteMessage } from '@/lib/school'
 
 const smallButton = 'px-3 py-2 text-sm font-medium rounded-lg border transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
 export const plainButton = `${smallButton} border-slate-200 text-slate-700 hover:bg-slate-50`
@@ -16,19 +16,13 @@ interface InviteListProps {
   onCancel: (invite: SchoolInvite) => void
   /** Shows a short message, such as that a link was copied */
   say: (message: string) => void
+  /** More about someone, such as the classes waiting for them */
+  about?: (invite: SchoolInvite) => string
 }
 
 /** Links nobody has used yet, with ways to send each one. */
-export default function InviteList({ schoolName, invites, busy, onCancel, say }: InviteListProps) {
-  const copy = async (invite: SchoolInvite) => {
-    const link = inviteLink(invite.code)
-    try {
-      await navigator.clipboard.writeText(link)
-      say(`Link copied. Send it to ${invite.name}.`)
-    } catch {
-      window.prompt('Copy this link:', link)
-    }
-  }
+export default function InviteList({ schoolName, invites, busy, onCancel, say, about }: InviteListProps) {
+  const copy = (invite: SchoolInvite) => copyText(inviteLink(invite.code), () => say(`Link copied. Send it to ${invite.name}.`))
 
   return (
     <ul className="divide-y divide-slate-100 border-t border-slate-100">
@@ -42,7 +36,8 @@ export default function InviteList({ schoolName, invites, busy, onCancel, say }:
                 {invite.name}
                 {invite.role === 'admin' && <AdministratorTag />}
               </div>
-              <div className="text-xs text-slate-500">Link works until {dayOf(invite.expires_at)}</div>
+              {about && <div className="text-sm text-slate-600 [overflow-wrap:anywhere]">{about(invite)}</div>}
+              <div className="text-sm text-slate-600">Link works until {dayOf(invite.expires_at)}</div>
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => copy(invite)} aria-label={`Copy link for ${invite.name}`} className={`${plainButton} inline-flex items-center gap-2`}>

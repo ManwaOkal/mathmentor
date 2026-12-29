@@ -4,7 +4,7 @@ and list its grades and classes.
 Schools themselves are created by the site administrator (api/routers/admin.py).
 
 The rules that must hold when two people act at once live in the database
-(supabase/migrations/016 to 018), which also gives and removes teacher access.
+(supabase/migrations/016 to 019), which also gives and removes teacher access.
 """
 import secrets
 from datetime import datetime, timezone
@@ -30,6 +30,8 @@ PROBLEMS = {
     'member_not_found': (404, "This person is no longer in your school."),
     'last_admin': (409, "A school needs at least one administrator. Make someone else one first."),
     'class_not_found': (404, "This class is no longer on your list."),
+    'class_has_teacher': (409, "This class has a teacher already. Once the new teacher has joined, you can give it to them."),
+    'invite_closed': (409, "This invite isn't open any more. They may have just joined, or it has run out."),
     'class_in_use': (409, "This class already has students or lessons, so it can't be deleted."),
 }
 
@@ -56,7 +58,9 @@ class CreateClassesRequest(BaseModel):
 
 
 class ClassTeacherRequest(BaseModel):
-    user_id: UUID
+    """Someone at the school, or the invite of someone who hasn't joined yet."""
+    user_id: Optional[UUID] = None
+    invite_id: Optional[UUID] = None
 
 
 def problem(reason: str) -> HTTPException:
@@ -156,13 +160,14 @@ def get_my_school(user: dict = Depends(get_signed_in_user)):
         return {'school': school, 'role': 'teacher', 'admins': admins}
     
     invites = supabase.table('school_invites').select('invite_id, name, role, code, created_at, expires_at, used_at').eq('school_id', school_id).order('created_at', desc=True).limit(500).execute().data or []
+    invites = [invite for invite in invites if not invite_problem(invite)]
     return {
         'school': school,
         'role': 'admin',
         'user_id': user['id'],
         'people': everyone,
-        'grades': grade_list(supabase, school_id, everyone),
-        'invites': [invite for invite in invites if not invite_problem(invite)],
+        'grades': grade_list(supabase, school_id, everyone, invites),
+        'invites': invites,
     }
 
 
@@ -216,16 +221,17 @@ def remove_member(user_id: UUID, user: dict = Depends(get_signed_in_user)):
     return {'success': True}
 
 
-def grade_list(supabase, school_id: str, everyone: list) -> list:
+def grade_list(supabase, school_id: str, everyone: list, invites: list) -> list:
     """The school's grades and the classes in each, with who teaches each class and how students join it."""
     listed = every_row(lambda: supabase.table('school_grades').select('grade_id, name').eq('school_id', school_id), 'grade_id')
-    classes = every_row(lambda: supabase.table('school_classes').select('class_id, grade_id, name, classroom_id').eq('school_id', school_id), 'class_id')
+    classes = every_row(lambda: supabase.table('school_classes').select('class_id, grade_id, name, classroom_id, invite_id').eq('school_id', school_id), 'class_id')
     rooms, students = {}, {}
     for ids in groups([row['classroom_id'] for row in classes if row['classroom_id']]):
         rooms.update({room['classroom_id']: room for room in supabase.table('classrooms').select('classroom_id, teacher_id, join_code').in_('classroom_id', ids).execute().data or []})
         for row in every_row(lambda: supabase.table('student_enrollments').select('enrollment_id, classroom_id').in_('classroom_id', ids), 'enrollment_id'):
             students[row['classroom_id']] = students.get(row['classroom_id'], 0) + 1
     here = {person['user_id'] for person in everyone}
+    invited = {invite['invite_id'] for invite in invites}
 
     def describe(row: dict) -> dict:
         room = rooms.get(row['classroom_id']) or {}
@@ -235,6 +241,8 @@ def grade_list(supabase, school_id: str, everyone: list) -> list:
             # Someone who has left the school keeps the class until it is given to someone else
             'teacher_id': room.get('teacher_id') if room.get('teacher_id') in here else None,
             'teacher_left': bool(room) and room['teacher_id'] not in here,
+            # Someone who will teach it once they join
+            'invite_id': row['invite_id'] if not room and row['invite_id'] in invited else None,
             'join_code': room.get('join_code'),
             'students': students.get(row['classroom_id'], 0),
         }
@@ -287,8 +295,14 @@ def create_classes(request: CreateClassesRequest, user: dict = Depends(get_signe
 
 @router.put("/classes/{class_id}/teacher")
 def set_class_teacher(class_id: UUID, request: ClassTeacherRequest, user: dict = Depends(get_signed_in_user)):
-    """Choose who teaches a class. It appears in their classrooms, with a join code for students."""
-    run(get_supabase_client(), 'set_class_teacher', {'p_admin_id': user['id'], 'p_class_id': str(class_id), 'p_teacher_id': str(request.user_id)})
+    """Choose who teaches a class. It appears in their classrooms, with a join code for students, now or as soon as they join."""
+    if bool(request.user_id) == bool(request.invite_id):
+        raise HTTPException(status_code=422, detail="Choose one person to teach this class.")
+    who = {'p_admin_id': user['id'], 'p_class_id': str(class_id)}
+    if request.user_id:
+        run(get_supabase_client(), 'set_class_teacher', {**who, 'p_teacher_id': str(request.user_id)})
+    else:
+        run(get_supabase_client(), 'plan_class_teacher', {**who, 'p_invite_id': str(request.invite_id)})
     return {'success': True}
 
 

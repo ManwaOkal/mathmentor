@@ -1,4 +1,4 @@
-"""Tests for schools and their teachers. Uses a fake database: the rules inside the database are in migrations 016 to 018."""
+"""Tests for schools and their teachers. Uses a fake database: the rules inside the database are in migrations 016 to 019."""
 import copy
 import json
 import sys
@@ -279,8 +279,8 @@ def test_an_administrator_sees_the_grades_and_classes(world):
     grades = world['send']('GET', '/api/school').json()['grades']
     assert [(grade['name'], [row['name'] for row in grade['classes']]) for grade in grades] == [('Grade 9', ['9A', '9B', '9C']), ('Grade 10', [])]
     taught, waiting, left = grades[0]['classes']
-    assert taught == {'class_id': C9A, 'name': '9A', 'teacher_id': JOY, 'teacher_left': False, 'join_code': 'JOY111', 'students': 1}
-    assert waiting == {'class_id': 'k2', 'name': '9B', 'teacher_id': None, 'teacher_left': False, 'join_code': None, 'students': 0}
+    assert taught == {'class_id': C9A, 'name': '9A', 'teacher_id': JOY, 'teacher_left': False, 'join_code': 'JOY111', 'students': 1, 'invite_id': None}
+    assert waiting == {'class_id': 'k2', 'name': '9B', 'teacher_id': None, 'teacher_left': False, 'join_code': None, 'students': 0, 'invite_id': None}
     assert left['teacher_id'] is None and left['teacher_left'] is True
     world['me'] = JOY
     assert 'grades' not in world['send']('GET', '/api/school').json()
@@ -323,6 +323,21 @@ def test_choosing_a_teacher_and_deleting_a_class(world):
     for reason, status in [('class_not_found', 404), ('class_in_use', 409), ('not_school_admin', 403)]:
         world['refuse'] = reason
         assert world['send']('DELETE', f'/api/school/classes/{C9A}').status_code == status
+
+
+def test_choosing_someone_who_has_not_joined_yet(world):
+    opened, theirs = (letter * 8 + f'-{letter * 4}-4{letter * 3}-8{letter * 3}-' + letter * 12 for letter in 'ab')
+    path, waiting = f'/api/school/classes/{C9A}/teacher', world['database']['school_classes'][1]
+    assert world['send']('PUT', path, json={'invite_id': opened}).status_code == 200
+    assert world['calls'] == [('plan_class_teacher', {'p_admin_id': HEAD, 'p_class_id': C9A, 'p_invite_id': opened})]
+    for body in ({}, {'user_id': JOY, 'invite_id': opened}, {'invite_id': 'nope'}):
+        assert world['send']('PUT', path, json=body).status_code == 422
+    assert len(world['calls']) == 1
+    # Used, expired and other schools' invites don't count, and neither does one for a class that has a teacher
+    for invite, seen in ((opened, opened), ('i2', None), ('i3', None), (theirs, None)):
+        waiting['invite_id'] = world['database']['school_classes'][0]['invite_id'] = invite
+        taught, planned, _ = world['send']('GET', '/api/school').json()['grades'][0]['classes']
+        assert planned['invite_id'] == seen and planned['teacher_id'] is None and taught['invite_id'] is None
 
 
 def test_teachers_cannot_change_grades_or_classes(world):

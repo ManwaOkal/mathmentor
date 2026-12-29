@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Mail, MessageCircle, Plus, School as SchoolIcon, X } from 'lucide-react'
-import { CLASS_COUNTS, className, gradeChoices, lettersFor, listOf, nextClass } from '@/lib/gradeNames'
+import { Check, ChevronDown, Mail, MessageCircle, Minus, Plus, School as SchoolIcon, X } from 'lucide-react'
+import { CLASS_COUNTS, MOST_CLASSES, byGrade, className, gradeChoices, lettersFor, nextClass } from '@/lib/gradeNames'
 import { countOf } from '@/lib/school'
 import { AppBar, card, Caret, darkButton, DemoTabs, fieldBox, lightButton, pressable, Screen, smallField, TEACHER, useScreens } from './demoUi'
 import { typeText, useDemoPlayer, type Frame } from './useDemoPlayer'
@@ -22,8 +22,9 @@ const CODES = ['7C4E9A', '3D91BE', 'A05F27', 'E8B346', '64CD1F', 'F2097B']
 
 interface Class {
   name: string
+  /** Someone at the school, or someone invited who hasn't joined yet */
   teacher: string | null
-  /** Comes with the class's first teacher */
+  /** Comes with the class's first teacher, once they have joined */
   code: string | null
   students: number
 }
@@ -41,35 +42,35 @@ interface School {
   grades: Grade[]
 }
 
-type SchoolScreen = 'invites' | 'join' | 'classes' | 'assign' | 'teachers'
-type SchoolTab = 'Invites' | 'Classes' | 'Teachers'
-const TABS: SchoolTab[] = ['Invites', 'Classes', 'Teachers']
-const TAB_SCREENS: Record<SchoolTab, SchoolScreen> = { Invites: 'invites', Classes: 'classes', Teachers: 'teachers' }
+type SchoolScreen = 'classes' | 'invites' | 'assign' | 'join' | 'teachers'
+type SchoolTab = 'Classes' | 'Teachers'
+const TABS: SchoolTab[] = ['Classes', 'Teachers']
+const TAB_SCREENS: Record<SchoolTab, SchoolScreen> = { Classes: 'classes', Teachers: 'teachers' }
 
 const emptyClass = (name: string): Class => ({ name, teacher: null, code: null, students: 0 })
 
 /** The school as it is by the time each device picks up the story. */
 function schoolAt(start: SchoolScreen): School {
-  const joined = start !== 'invites' && start !== 'join'
-  const listed = start === 'assign' || start === 'teachers'
-  const newClass = (name: string, index: number): Class =>
-    start === 'teachers' ? { name, teacher: index ? NEW_TEACHER : TEACHER, code: CODES[index], students: [34, 29, 31][index] } : emptyClass(name)
+  const taught = (name: string, teacher: string, code: string | null, students: number): Class => ({ name, teacher, code, students })
+  const grade11 = ['11A', '11B', '11C']
+  const classes: Record<SchoolScreen, [Class[], Class[]] | null> = {
+    classes: null,
+    invites: [grade11.map(emptyClass), NEW_CLASSES.map(emptyClass)],
+    assign: [[taught('11A', TEACHER, '2B8F1D', 0), taught('11B', ADMIN, '9E60C3', 0), taught('11C', NEW_TEACHER, null, 0)], NEW_CLASSES.map(emptyClass)],
+    join: [
+      [taught('11A', TEACHER, '2B8F1D', 0), taught('11B', ADMIN, '9E60C3', 0), taught('11C', NEW_TEACHER, null, 0)],
+      [taught('12A', TEACHER, '7C4E9A', 0), taught('12B', NEW_TEACHER, null, 0), emptyClass('12C')],
+    ],
+    teachers: [
+      [taught('11A', TEACHER, '2B8F1D', 32), taught('11B', ADMIN, '9E60C3', 30), taught('11C', NEW_TEACHER, '5B7A0D', 28)],
+      [taught('12A', TEACHER, '7C4E9A', 34), taught('12B', NEW_TEACHER, '3D91BE', 29), taught('12C', OTHER_TEACHER, null, 0)],
+    ],
+  }
+  const listed = classes[start]
   return {
-    staff: [{ name: ADMIN, admin: true }, { name: TEACHER, admin: false }, ...(joined ? [{ name: NEW_TEACHER, admin: false }] : [])],
-    invites: start === 'join' ? [NEW_TEACHER, OTHER_TEACHER] : [OTHER_TEACHER],
-    grades: listed
-      ? [
-          {
-            name: 'Grade 11',
-            classes: [
-              { name: '11A', teacher: TEACHER, code: '2B8F1D', students: 32 },
-              { name: '11B', teacher: ADMIN, code: '9E60C3', students: 30 },
-              { name: '11C', teacher: NEW_TEACHER, code: '5B7A0D', students: 28 },
-            ],
-          },
-          { name: 'Grade 12', classes: NEW_CLASSES.map(newClass) },
-        ]
-      : [],
+    staff: [{ name: ADMIN, admin: true }, { name: TEACHER, admin: false }, ...(start === 'teachers' ? [{ name: NEW_TEACHER, admin: false }] : [])],
+    invites: start === 'join' || start === 'assign' ? [NEW_TEACHER, OTHER_TEACHER] : [OTHER_TEACHER],
+    grades: listed ? [{ name: 'Grade 11', classes: listed[0] }, { name: 'Grade 12', classes: listed[1] }] : [],
   }
 }
 
@@ -187,7 +188,7 @@ function Invites({ school, plays, onInvite, onCancel, onOpen, ...nav }: Nav & { 
   return (
     <div ref={example.ref} className="h-full">
       <Screen label="A school administrator invites a teacher, and sees the message the teacher gets">
-        <SchoolBar active="Invites" {...nav} />
+        <SchoolBar active="Teachers" {...nav} />
         <div className="flex min-h-0 flex-1 flex-col gap-3 p-3.5 sm:grid sm:grid-cols-[1.2fr_1fr] sm:gap-5 sm:p-5">
           <div className="flex min-h-0 min-w-0 flex-col gap-2.5">
             <div>
@@ -292,7 +293,7 @@ function JoinLine({ label, value, active }: { label: string; value: string; acti
   )
 }
 
-function Join({ name, onJoin, onHome, onDone }: { name: string; onJoin: (name: string) => void; onHome: () => void; onDone: () => void }) {
+function Join({ name, classes, onJoin, onHome, onDone }: { name: string; classes: string[]; onJoin: (name: string) => void; onHome: () => void; onDone: () => void }) {
   const [frames] = useState(() => writeJoining(name))
   const { ref, state, skipTo } = useDemoPlayer(frames)
   const { email, password, pressed, step } = state
@@ -347,7 +348,12 @@ function Join({ name, onJoin, onHome, onDone }: { name: string; onJoin: (name: s
                   <Check className="h-5 w-5" strokeWidth={3} aria-hidden="true" />
                 </span>
                 <div className="text-base font-bold text-slate-900 sm:text-sm">Welcome, {name}</div>
-                <p>You teach at {SCHOOL} now. Your classes will be waiting for you here.</p>
+                <p>{classes.length ? 'Your classes are ready:' : `You teach at ${SCHOOL} now. Your classes will show here.`}</p>
+                {classes.length > 0 && (
+                  <ul className="flex flex-wrap justify-center gap-1.5">
+                    {classes.map((row) => <li key={row} className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold text-slate-900">{row}</li>)}
+                  </ul>
+                )}
                 <button type="button" onClick={onDone} className={`${darkButton} mt-1`}>
                   <SchoolIcon className="h-3 w-3" aria-hidden="true" />
                   Back to the school&apos;s side
@@ -366,47 +372,57 @@ function Join({ name, onJoin, onHome, onDone }: { name: string; onJoin: (name: s
 interface Setup {
   picked: string[]
   count: number
+  /** Grades with more or fewer classes than the rest */
+  counts: Record<string, number>
 }
 
+const BOTH: Setup = { picked: ['Grade 11', 'Grade 12'], count: 3, counts: {} }
 const SETUP_FRAMES: Frame<Setup & { pressed: boolean; sent: boolean }>[] = [
-  { state: { picked: [], count: 1, pressed: false, sent: false }, hold: 1300 },
-  { state: { picked: ['Grade 11'], count: 1, pressed: false, sent: false }, hold: 700 },
-  { state: { picked: ['Grade 11', 'Grade 12'], count: 1, pressed: false, sent: false }, hold: 1000 },
-  { state: { picked: ['Grade 11', 'Grade 12'], count: 3, pressed: false, sent: false }, hold: 1500 },
-  { state: { picked: ['Grade 11', 'Grade 12'], count: 3, pressed: true, sent: false }, hold: 200 },
-  { state: { picked: ['Grade 11', 'Grade 12'], count: 3, pressed: false, sent: true }, hold: 0 },
+  { state: { picked: [], count: 1, counts: {}, pressed: false, sent: false }, hold: 1300 },
+  { state: { picked: ['Grade 11'], count: 1, counts: {}, pressed: false, sent: false }, hold: 700 },
+  { state: { ...BOTH, count: 1, pressed: false, sent: false }, hold: 1100 },
+  { state: { ...BOTH, pressed: false, sent: false }, hold: 1700 },
+  { state: { ...BOTH, pressed: true, sent: false }, hold: 200 },
+  { state: { ...BOTH, pressed: false, sent: true }, hold: 0 },
 ]
 
 /** Adds grades and their classes together. Plays an example until a visitor picks something. */
-function AddGrades({ taken, plays, onAdd, onClose }: { taken: string[]; plays: boolean; onAdd: (grades: string[], count: number) => void; onClose?: () => void }) {
-  const [own, setOwn] = useState<Setup | null>(plays ? null : { picked: [], count: 1 })
+function AddGrades({ taken, plays, onAdd, onClose }: { taken: string[]; plays: boolean; onAdd: (grades: Grade[]) => void; onClose?: () => void }) {
+  const [own, setOwn] = useState<Setup | null>(plays ? null : { picked: [], count: 1, counts: {} })
   const { ref, state } = useDemoPlayer(SETUP_FRAMES, { paused: own !== null })
-  const add = useRef(onAdd)
-  add.current = onAdd
-  const { picked, count } = own ?? state
+  const { picked, count, counts } = own ?? state
   const sent = own === null && state.sent
 
-  useEffect(() => {
-    if (sent) add.current(picked, count)
-  }, [sent, picked, count])
-
   const choices = gradeChoices(taken)
-  const grades = choices.flat().filter((name) => picked.includes(name))
-  const classes = grades.flatMap((grade) => lettersFor(count).map((letter) => className(grade, letter)))
+  const grades: Grade[] = choices
+    .flatMap((set) => set.names)
+    .filter((name) => picked.includes(name))
+    .map((name) => ({ name, classes: lettersFor(counts[name] ?? count).map((letter) => emptyClass(className(name, letter))) }))
+  const total = grades.reduce((sum, { classes }) => sum + classes.length, 0)
+  const send = useRef(() => {})
+  send.current = () => onAdd(grades)
+
+  useEffect(() => {
+    if (sent) send.current()
+  }, [sent])
+
   const chip = (on: boolean) => `${on ? darkButton : lightButton} justify-center !px-2.5`
+  const resize = (name: string, size: number) => setOwn({ picked, count, counts: { ...counts, [name]: size } })
+  const question = 'text-[12px] font-semibold text-slate-900 sm:text-[11px]'
 
   return (
     <div ref={ref} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-      <div role="group" aria-label="Grades" className="space-y-1.5">
-        <div className="text-[12px] font-semibold text-slate-900 sm:text-[11px]">Which grades do you have?</div>
-        {choices.map((set) => (
-          <div key={set[0]} className="flex flex-wrap gap-1.5">
-            {set.map((name) => (
+      <div className="space-y-1.5">
+        <div className={question}>Which grades do you have?</div>
+        {choices.map(({ label, names }) => (
+          <div key={label} role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5">
+            <span className="w-full text-[11px] text-slate-600 sm:w-20">{label}</span>
+            {names.map((name) => (
               <button
                 key={name}
                 type="button"
                 aria-pressed={picked.includes(name)}
-                onClick={() => setOwn({ count, picked: picked.includes(name) ? picked.filter((one) => one !== name) : [...picked, name] })}
+                onClick={() => setOwn({ count, counts, picked: picked.includes(name) ? picked.filter((one) => one !== name) : [...picked, name] })}
                 className={chip(picked.includes(name))}
               >
                 {name}
@@ -415,29 +431,55 @@ function AddGrades({ taken, plays, onAdd, onClose }: { taken: string[]; plays: b
           </div>
         ))}
       </div>
-      <div role="group" aria-label="Classes in each grade" className="space-y-1.5">
-        <div className="text-[12px] font-semibold text-slate-900 sm:text-[11px]">How many classes in each grade?</div>
-        <div className="flex gap-1.5">
-          {CLASS_COUNTS.map((number) => (
-            <button key={number} type="button" aria-pressed={number === count} onClick={() => setOwn({ picked, count: number })} className={`${chip(number === count)} min-w-[34px]`}>
-              {number}
-            </button>
-          ))}
+      {total > 0 && (
+        <div className="demo-rise grid gap-2.5 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-5">
+          <div role="group" aria-label="Classes in each grade" className="space-y-1.5">
+            <div className={question}>How many classes in each grade?</div>
+            <div className="grid grid-cols-8 gap-1 sm:grid-cols-4">
+              {CLASS_COUNTS.map((number) => (
+                <button key={number} type="button" aria-pressed={number === count} onClick={() => setOwn({ picked, count: number, counts: {} })} className={`${chip(number === count)} !px-0 sm:min-w-[36px]`}>
+                  {number}
+                </button>
+              ))}
+            </div>
+          </div>
+          <ul aria-label="The classes you'll get" className={`${card} divide-y divide-slate-100 self-start px-2.5 text-[12px] sm:max-h-[84px] sm:overflow-y-auto sm:text-[11px]`}>
+            {grades.map(({ name, classes }) => (
+              <li key={name} className="flex items-center gap-2 py-1">
+                <span className="min-w-0 flex-1">
+                  <span className="mr-2 font-semibold text-slate-900">{name}</span>
+                  {classes.map((row) => row.name).join(', ')}
+                </span>
+                {[-1, 1].map((step) => {
+                  const Icon = step < 0 ? Minus : Plus
+                  return (
+                    <button
+                      key={step}
+                      type="button"
+                      disabled={step < 0 ? classes.length === 1 : classes.length === MOST_CLASSES}
+                      onClick={() => resize(name, classes.length + step)}
+                      aria-label={step < 0 ? `One class fewer in ${name}` : `One more class in ${name}`}
+                      className={`${pressable} flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md border border-slate-300 text-slate-700 hover:border-slate-500 disabled:opacity-40 sm:h-[22px] sm:w-[22px]`}
+                    >
+                      <Icon className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  )
+                })}
+              </li>
+            ))}
+          </ul>
         </div>
-      </div>
-      <div className="mt-auto flex flex-wrap items-center gap-2 sm:mt-1">
+      )}
+      <div className="mt-auto flex items-center gap-2">
         <button
           type="button"
-          disabled={!grades.length}
-          onClick={() => onAdd(grades, count)}
+          disabled={!total}
+          onClick={() => onAdd(grades)}
           className={`${darkButton} disabled:cursor-not-allowed disabled:opacity-60 ${own === null && state.pressed ? 'scale-95' : ''}`}
         >
-          {grades.length ? `Add ${countOf(grades.length, 'Grade', 'Grades')}` : 'Add Grades'}
+          {total ? `Add ${countOf(total, 'Class', 'Classes')}` : 'Add Classes'}
         </button>
         {onClose && <button type="button" onClick={onClose} className={lightButton}>Cancel</button>}
-        <span aria-live="polite" className="min-h-[1.4em] w-full text-[12px] sm:w-auto sm:text-[11px]">
-          {classes.length > 0 && <>You&apos;ll get {listOf(classes)}</>}
-        </span>
       </div>
     </div>
   )
@@ -455,7 +497,7 @@ const ASSIGNED = [TEACHER, NEW_TEACHER]
 
 type Give = (name: string, teacher: string) => void
 
-function Classes({ school, plays, start, onAdd, onAddGrades, onGive, ...nav }: Nav & { start: 'classes' | 'assign'; onAdd: (grade: string, name: string) => void; onAddGrades: (names: string[], count: number) => void; onGive: Give }) {
+function Classes({ school, plays, start, onAdd, onAddGrades, onDelete, onGive, ...nav }: Nav & { start: 'classes' | 'assign'; onAdd: (grade: string, name: string) => void; onAddGrades: (grades: Grade[]) => void; onDelete: (name: string) => void; onGive: Give }) {
   const [touched, setTouched] = useState(false)
   const [adding, setAdding] = useState(false)
   const empty = school.grades.length === 0
@@ -474,7 +516,7 @@ function Classes({ school, plays, start, onAdd, onAddGrades, onGive, ...nav }: N
         <SchoolBar active="Classes" {...nav} />
         <div className="flex min-h-0 flex-1 flex-col gap-2.5 px-3 py-3 sm:px-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="whitespace-nowrap text-[13px] font-bold text-slate-900 sm:text-sm">Grades and classes</div>
+            <div className="whitespace-nowrap text-[13px] font-bold text-slate-900 sm:text-sm">{empty ? 'Add your classes' : adding ? 'Add more classes' : 'Grades and classes'}</div>
             {!empty && !adding && (
               <button
                 type="button"
@@ -493,8 +535,8 @@ function Classes({ school, plays, start, onAdd, onAddGrades, onGive, ...nav }: N
             <AddGrades
               taken={school.grades.map((grade) => grade.name)}
               plays={plays && start === 'classes' && empty}
-              onAdd={(names, count) => {
-                onAddGrades(names, count)
+              onAdd={(grades) => {
+                onAddGrades(grades)
                 setAdding(false)
               }}
               onClose={empty ? undefined : () => setAdding(false)}
@@ -506,8 +548,10 @@ function Classes({ school, plays, start, onAdd, onAddGrades, onGive, ...nav }: N
                   key={grade.name}
                   grade={grade}
                   staff={school.staff.map(({ name }) => name)}
+                  invited={school.invites}
                   choosing={touched ? null : state.choosing}
                   onAdd={(name) => onAdd(grade.name, name)}
+                  onDelete={onDelete}
                   onGive={(name, teacher) => {
                     setTouched(true)
                     onGive(name, teacher)
@@ -526,25 +570,54 @@ function Classes({ school, plays, start, onAdd, onAddGrades, onGive, ...nav }: N
 interface GradeCardProps {
   grade: Grade
   staff: string[]
+  /** People who haven't joined yet */
+  invited: string[]
   choosing: string | null
   onAdd: (name: string) => void
+  onDelete: (name: string) => void
   onGive: Give
   onTouch: () => void
 }
 
-function GradeCard({ grade, staff, choosing, onAdd, onGive, onTouch }: GradeCardProps) {
+function GradeCard({ grade, staff, invited, choosing, onAdd, onDelete, onGive, onTouch }: GradeCardProps) {
+  const [editing, setEditing] = useState(false)
   const next = nextClass(grade.name, grade.classes.map((row) => row.name))
   return (
     <div className={`${card} demo-rise self-start overflow-hidden`}>
-      <div className="border-b border-slate-200 bg-slate-100 px-2.5 py-1.5 text-[12px] font-semibold text-slate-900 sm:text-[11px]">
-        {grade.name} <span className="ml-1 font-normal text-slate-600">{countOf(grade.classes.length, 'class', 'classes')}</span>
+      <div className="flex items-center justify-between border-b border-slate-200 bg-slate-100 pl-2.5 pr-1 text-[12px] font-semibold text-slate-900 sm:text-[11px]">
+        {grade.name}
+        <button
+          type="button"
+          aria-expanded={editing}
+          aria-label={editing ? `Finish editing ${grade.name}` : `Edit ${grade.name}`}
+          onClick={() => {
+            onTouch()
+            setEditing(!editing)
+          }}
+          className={`${pressable} rounded px-1.5 py-1.5 font-medium text-slate-700 hover:text-slate-900 hover:underline sm:py-1`}
+        >
+          {editing ? 'Done' : 'Edit'}
+        </button>
       </div>
       <ul className="divide-y divide-slate-100">
-        {grade.classes.map((row, index) => (
-          <ClassRow key={row.name} row={row} index={index} staff={staff} choosing={choosing === row.name} onGive={onGive} onTouch={onTouch} />
-        ))}
+        {grade.classes.map((row, index) =>
+          editing ? (
+            <li key={row.name} className="flex h-[42px] items-center justify-between px-2.5 text-[12px] sm:h-[38px] sm:text-[11px]">
+              <span className="font-semibold text-slate-900">{row.name}</span>
+              {row.students ? (
+                countOf(row.students, 'student', 'students')
+              ) : (
+                <button type="button" onClick={() => onDelete(row.name)} aria-label={`Delete ${row.name}`} className={`${pressable} rounded px-2 py-1 font-medium text-red-700 hover:bg-red-50`}>
+                  Delete
+                </button>
+              )}
+            </li>
+          ) : (
+            <ClassRow key={row.name} row={row} index={index} staff={staff} invited={invited} choosing={choosing === row.name} onGive={onGive} onTouch={onTouch} />
+          )
+        )}
       </ul>
-      {next && (
+      {editing && next && (
         <button
           type="button"
           onClick={() => onAdd(next)}
@@ -558,7 +631,7 @@ function GradeCard({ grade, staff, choosing, onAdd, onGive, onTouch }: GradeCard
   )
 }
 
-function ClassRow({ row, index, staff, choosing, onGive, onTouch }: { row: Class; index: number; staff: string[]; choosing: boolean; onGive: Give; onTouch: () => void }) {
+function ClassRow({ row, index, staff, invited, choosing, onGive, onTouch }: { row: Class; index: number; staff: string[]; invited: string[]; choosing: boolean; onGive: Give; onTouch: () => void }) {
   // Someone new has been chosen for a class that already has a teacher
   const [next, setNext] = useState<string | null>(null)
 
@@ -579,7 +652,7 @@ function ClassRow({ row, index, staff, choosing, onGive, onTouch }: { row: Class
               {row.teacher ? <>Code <span className="font-mono text-slate-900">{row.code}</span></> : 'Its teacher has left'}
             </div>
           ) : (
-            <div className="truncate text-[11px] text-slate-600 sm:text-[10px]">No teacher yet</div>
+            <div className="truncate text-[11px] text-slate-600 sm:text-[10px]">{row.teacher ? 'Not joined yet' : 'No teacher yet'}</div>
           )}
         </div>
         <div className={`${fieldBox} h-7 w-[132px] flex-shrink-0 transition-shadow sm:h-[26px] sm:w-[112px] ${choosing ? '!border-blue-400 ring-2 ring-blue-100' : ''}`}>
@@ -592,6 +665,11 @@ function ClassRow({ row, index, staff, choosing, onGive, onTouch }: { row: Class
           >
             <option value="" disabled>Choose teacher</option>
             {staff.map((name) => <option key={name} value={name}>{name}</option>)}
+            {!row.code && invited.length > 0 && (
+              <optgroup label="Invited, not joined yet">
+                {invited.map((name) => <option key={name} value={name}>{name}</option>)}
+              </optgroup>
+            )}
           </select>
           <ChevronDown className="pointer-events-none absolute right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-600" aria-hidden="true" />
         </div>
@@ -620,22 +698,30 @@ function ClassRow({ row, index, staff, choosing, onGive, onTouch }: { row: Class
 
 /* ---------- The teachers ---------- */
 
-const ROLE_FRAMES: Frame<{ pressed: boolean; done: boolean }>[] = [
-  { state: { pressed: false, done: false }, hold: 1800 },
-  { state: { pressed: true, done: false }, hold: 220 },
-  { state: { pressed: false, done: true }, hold: 0 },
+const ROLE_FRAMES: Frame<{ open: boolean; pressed: boolean; done: boolean }>[] = [
+  { state: { open: false, pressed: false, done: false }, hold: 1600 },
+  { state: { open: true, pressed: false, done: false }, hold: 1300 },
+  { state: { open: true, pressed: true, done: false }, hold: 220 },
+  { state: { open: false, pressed: false, done: true }, hold: 0 },
 ]
 
 // Small enough for a pair to share a line on a phone
-const staffButton = '!px-2 !py-1.5 !text-[11px] sm:!px-2.5 sm:!py-1'
+const staffButton = '!px-2.5 !py-1.5 !text-[11px] sm:!py-1'
 
-function Teachers({ school, plays, onRole, onRemove, ...nav }: Nav & { onRole: (name: string, admin: boolean) => void; onRemove: (name: string) => void }) {
-  const [touched, setTouched] = useState(false)
-  const [removing, setRemoving] = useState<string | null>(null)
-  const { ref, state } = useDemoPlayer(ROLE_FRAMES, { finished: !plays, paused: touched })
+interface TeachersProps extends Nav {
+  onInvite: () => void
+  onRole: (name: string, admin: boolean) => void
+  onRemove: (name: string) => void
+}
+
+function Teachers({ school, plays, onInvite, onRole, onRemove, ...nav }: TeachersProps) {
+  // Whose buttons are showing, once a visitor has chosen
+  const [own, setOwn] = useState<{ name: string | null; removing?: boolean } | null>(null)
+  const { ref, state } = useDemoPlayer(ROLE_FRAMES, { finished: !plays, paused: own !== null })
+  const open = own ?? { name: plays && state.open ? TEACHER : null }
   const setRole = useRef(onRole)
   setRole.current = onRole
-  const promoted = plays && state.done
+  const promoted = plays && own === null && state.done
 
   useEffect(() => {
     if (promoted) setRole.current(TEACHER, true)
@@ -647,60 +733,79 @@ function Teachers({ school, plays, onRole, onRemove, ...nav }: Nav & { onRole: (
       <Screen label="A school administrator sees every teacher, and chooses who helps to run the school">
         <SchoolBar active="Teachers" {...nav} />
         <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3.5 sm:px-5 sm:py-4">
-          <div className="text-sm font-bold text-slate-900">
-            Teachers <span className="ml-0.5 font-normal text-slate-600">{school.staff.length}</span>
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-bold text-slate-900">At your school</span>
+            <button type="button" onClick={onInvite} className={`${lightButton} !py-1.5 sm:!py-1`}>
+              <Plus className="h-3 w-3" aria-hidden="true" />
+              Invite a Teacher
+            </button>
           </div>
           <ul className={`${card} min-h-0 divide-y divide-slate-100 overflow-y-auto`}>
             {school.staff.map(({ name, admin }) => {
               const taught = classes.filter(({ teacher }) => teacher === name)
               return (
-                <li key={name} className="demo-rise px-3 py-2.5 text-[12px] sm:py-2 sm:text-[11px]">
-                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-x-2">
-                    <div className="min-w-0 flex-1 basis-full sm:basis-0">
+                <li key={name} className="demo-rise px-3 py-2 text-[12px] sm:text-[11px]">
+                  <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className="truncate font-semibold text-slate-900">{name}</span>
                         {name === ADMIN && <span className="text-slate-600">(you)</span>}
                         {admin && <span className="demo-rise rounded bg-blue-100 px-1.5 py-px text-[11px] font-medium text-blue-800 sm:text-[10px]">Administrator</span>}
                       </div>
                       <div className="text-[11px] sm:text-[10px]">
-                        {countOf(taught.length, 'class', 'classes')}, {countOf(taught.reduce((sum, { students }) => sum + students, 0), 'student', 'students')}
+                        {taught.length ? `Teaches ${taught.map((row) => row.name).join(', ')}. ${countOf(taught.reduce((sum, { students }) => sum + students, 0), 'student', 'students')}.` : 'No classes yet'}
                       </div>
                     </div>
-                    {name !== ADMIN && removing !== name && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTouched(true)
-                            onRole(name, !admin)
-                          }}
-                          className={`${lightButton} ${staffButton} ${name === TEACHER && state.pressed && !touched ? 'scale-95 !border-slate-900' : ''}`}
-                        >
-                          {admin ? 'Remove as administrator' : 'Make administrator'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTouched(true)
-                            setRemoving(name)
-                          }}
-                          aria-label={`Remove ${name}`}
-                          className={`${lightButton} ${staffButton}`}
-                        >
-                          Remove
-                        </button>
-                      </>
+                    {name !== ADMIN && (
+                      <button
+                        type="button"
+                        aria-expanded={open.name === name}
+                        aria-label={open.name === name ? `Close ${name}` : `Manage ${name}`}
+                        onClick={() => setOwn({ name: open.name === name ? null : name })}
+                        className={`${lightButton} ${staffButton}`}
+                      >
+                        {open.name === name ? 'Close' : 'Manage'}
+                      </button>
                     )}
                   </div>
-                  {removing === name && (
+                  {open.name === name && !open.removing && (
+                    <div className="demo-rise mt-2 flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOwn({ name: null })
+                          onRole(name, !admin)
+                        }}
+                        className={`${lightButton} ${staffButton} ${own === null && state.pressed ? 'scale-95 !border-slate-900' : ''}`}
+                      >
+                        {admin ? 'Remove as administrator' : 'Make administrator'}
+                      </button>
+                      <button type="button" onClick={() => setOwn({ name, removing: true })} className={`${lightButton} ${staffButton} !text-red-700`}>
+                        Remove from school
+                      </button>
+                    </div>
+                  )}
+                  {open.name === name && open.removing && (
                     <div className="demo-rise mt-2 rounded-md border border-red-200 bg-red-50 p-2 text-red-900">
                       Remove {name} from the school? Their classes and their students&apos; work are kept.
                       <div className="mt-1.5 flex gap-1.5">
                         <button type="button" onClick={() => onRemove(name)} className={`${darkButton} !bg-red-700 !py-1.5 hover:!bg-red-800 sm:!py-1`}>Remove</button>
-                        <button type="button" onClick={() => setRemoving(null)} className={`${lightButton} !py-1.5 sm:!py-1`}>Keep</button>
+                        <button type="button" onClick={() => setOwn({ name: null })} className={`${lightButton} !py-1.5 sm:!py-1`}>Keep</button>
                       </div>
                     </div>
                   )}
+                </li>
+              )
+            })}
+            {school.invites.map((name) => {
+              const waiting = classes.filter((row) => row.teacher === name).map((row) => row.name)
+              return (
+                <li key={name} className="flex items-center gap-2 px-3 py-2 text-[12px] sm:text-[11px]">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold text-slate-900">{name}</div>
+                    <div className="text-[11px] sm:text-[10px]">Not joined yet{waiting.length > 0 && `. Will teach ${waiting.join(', ')}.`}</div>
+                  </div>
+                  <button type="button" onClick={onInvite} aria-label={`Send ${name} the link`} className={`${lightButton} ${staffButton}`}>Send link</button>
                 </li>
               )
             })}
@@ -712,6 +817,18 @@ function Teachers({ school, plays, onRole, onRemove, ...nav }: Nav & { onRole: (
 }
 
 /* ---------- The app ---------- */
+
+/** Gives a code to every class whose teacher is at the school. */
+function withCodes(school: School): School {
+  const used = school.grades.flatMap((grade) => grade.classes.map((row) => row.code))
+  // A visitor can make more classes than there are codes
+  const spare = CODES.filter((code) => !used.includes(code))
+  const here = (name: string | null) => school.staff.some((person) => person.name === name)
+  return {
+    ...school,
+    grades: school.grades.map((grade) => ({ ...grade, classes: grade.classes.map((row) => (row.code || !here(row.teacher) ? row : { ...row, code: spare.shift() ?? CODES[0] })) })),
+  }
+}
 
 export default function SchoolDemo({ start }: { start: SchoolScreen }) {
   const { ref, screen, moved, go } = useScreens(start)
@@ -732,7 +849,7 @@ export default function SchoolDemo({ start }: { start: SchoolScreen }) {
   const nav = {
     school,
     plays: !moved,
-    onHome: () => move('invites'),
+    onHome: () => move('classes'),
     onTab: (tab: SchoolTab) => move(TAB_SCREENS[tab]),
   }
 
@@ -744,18 +861,22 @@ export default function SchoolDemo({ start }: { start: SchoolScreen }) {
     setSchool((now) => ({ ...now, invites: [name, ...now.invites.filter((other) => other !== name)] }))
   }
 
-  const join = (name: string) =>
+  const free = (name: string) => setClasses((row) => (row.teacher === name && !row.code ? { ...row, teacher: null } : row))
+
+  const join = (name: string) => {
     setSchool((now) => ({
       ...now,
       invites: now.invites.filter((other) => other !== name),
       staff: now.staff.some((person) => person.name === name) ? now.staff : [...now.staff, { name, admin: false }],
     }))
+    // The classes that were waiting for them open now
+    setSchool(withCodes)
+  }
 
-  const addGrades = (names: string[], count: number) => {
-    const added = names.map((name) => ({ name, classes: lettersFor(count).map((letter) => emptyClass(className(name, letter))) }))
-    const rest = school.grades.filter((grade) => !names.includes(grade.name))
-    setSchool((now) => ({ ...now, grades: [...rest, ...added].sort((one, other) => one.name.localeCompare(other.name, undefined, { numeric: true })) }))
-    setSaid(`${countOf(names.length, 'grade', 'grades')} and ${countOf(names.length * count, 'class', 'classes')} added.`)
+  const addGrades = (added: Grade[]) => {
+    const rest = school.grades.filter((grade) => !added.some(({ name }) => name === grade.name))
+    setSchool((now) => ({ ...now, grades: [...rest, ...added].sort(byGrade) }))
+    setSaid(`${countOf(added.length, 'grade', 'grades')} and ${countOf(added.reduce((sum, { classes }) => sum + classes.length, 0), 'class', 'classes')} added.`)
   }
 
   const addClass = (gradeName: string, name: string) => {
@@ -763,17 +884,18 @@ export default function SchoolDemo({ start }: { start: SchoolScreen }) {
     setSaid(`${name} added to ${gradeName}.`)
   }
 
+  const deleteClass = (name: string) => {
+    setSchool((now) => ({
+      ...now,
+      grades: now.grades.map((grade) => ({ ...grade, classes: grade.classes.filter((row) => row.name !== name) })).filter((grade) => grade.classes.length),
+    }))
+    setSaid(`${name} has been deleted.`)
+  }
+
   const giveClass: Give = (name, teacher) => {
-    setSchool((now) => {
-      const used = now.grades.flatMap((grade) => grade.classes.map((row) => row.code))
-      // A visitor can make more classes than there are codes
-      const code = CODES.find((other) => !used.includes(other)) ?? CODES[0]
-      return {
-        ...now,
-        grades: now.grades.map((grade) => ({ ...grade, classes: grade.classes.map((row) => (row.name === name ? { ...row, teacher, code: row.code ?? code } : row)) })),
-      }
-    })
-    setSaid(`${teacher} now teaches ${name}.`)
+    setClasses((row) => (row.name === name ? { ...row, teacher } : row))
+    setSchool(withCodes)
+    setSaid(school.staff.some((person) => person.name === teacher) ? `${teacher} now teaches ${name}.` : `${name} will be ${teacher}'s when they join.`)
   }
 
   const setRole = (name: string, admin: boolean) => {
@@ -795,6 +917,7 @@ export default function SchoolDemo({ start }: { start: SchoolScreen }) {
           onInvite={invite}
           onCancel={(name) => {
             setSchool((now) => ({ ...now, invites: now.invites.filter((other) => other !== name) }))
+            free(name)
             setSaid(`The invite for ${name} no longer works.`)
           }}
           onOpen={(name) => {
@@ -803,17 +926,27 @@ export default function SchoolDemo({ start }: { start: SchoolScreen }) {
           }}
         />
       )}
-      {screen === 'join' && <Join key={joining} name={joining} onJoin={join} onHome={nav.onHome} onDone={() => move('teachers')} />}
+      {screen === 'join' && (
+        <Join
+          key={joining}
+          name={joining}
+          classes={school.grades.flatMap((grade) => grade.classes).filter((row) => row.teacher === joining).map((row) => row.name)}
+          onJoin={join}
+          onHome={nav.onHome}
+          onDone={() => move('teachers')}
+        />
+      )}
       {(screen === 'classes' || screen === 'assign') && (
         <Classes
           {...nav}
           start={screen}
           onAdd={addClass}
           onAddGrades={addGrades}
+          onDelete={deleteClass}
           onGive={giveClass}
         />
       )}
-      {screen === 'teachers' && <Teachers {...nav} onRole={setRole} onRemove={remove} />}
+      {screen === 'teachers' && <Teachers {...nav} onInvite={() => move('invites')} onRole={setRole} onRemove={remove} />}
       <div role="status" className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-3">
         {said && (
           <span key={said} className="demo-send flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 text-[12px] font-medium text-white shadow-lg sm:py-1.5 sm:text-[11px]">

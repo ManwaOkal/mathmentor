@@ -1463,8 +1463,9 @@ class ApiClient {
     return this.request('/api/school/classes', { method: 'POST', body: JSON.stringify({ grade_id: gradeId, names }) })
   }
 
-  async setClassTeacher(classId: string, userId: string): Promise<unknown> {
-    return this.request(`/api/school/classes/${classId}/teacher`, { method: 'PUT', body: JSON.stringify({ user_id: userId }) })
+  /** Someone at the school, or the invite of someone who hasn't joined yet */
+  async setClassTeacher(classId: string, who: { user_id: string } | { invite_id: string }): Promise<unknown> {
+    return this.request(`/api/school/classes/${classId}/teacher`, { method: 'PUT', body: JSON.stringify(who) })
   }
 
   async deleteClass(classId: string): Promise<unknown> {

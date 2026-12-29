@@ -46,6 +46,8 @@ export interface SchoolClass {
   /** Empty when nobody at the school teaches it */
   teacher_id: string | null
   teacher_left: boolean
+  /** The invite of someone who will teach it once they join */
+  invite_id: string | null
   /** Comes with the class's first teacher */
   join_code: string | null
   students: number
@@ -81,6 +83,41 @@ export const inviteMessage = (schoolName: string, invite: SchoolInvite) =>
   `Hello ${invite.name}, ${
     invite.role === 'admin' ? `${schoolName} is ready on MathMentor. Use this link to run it and invite your teachers` : `join ${schoolName} on MathMentor as a teacher`
   }: ${inviteLink(invite.code)}\n\nThe link works once, until ${dayOf(invite.expires_at)}.`
+
+/** Copies some text, or shows it when the browser won't. */
+export async function copyText(text: string, done: () => void) {
+  try {
+    await navigator.clipboard.writeText(text)
+    done()
+  } catch {
+    window.prompt('Copy this:', text)
+  }
+}
+
+export type SchoolTab = 'Classes' | 'Teachers'
+
+/** The order a new school is set up in, and how far this one has got. */
+export function setupSteps({ grades, people, invites }: AdminSchool): { title: string; status: string; done: boolean; tab: SchoolTab }[] {
+  const classes = grades.flatMap((grade) => grade.classes)
+  const chosen = classes.filter((row) => row.teacher_id || row.invite_id).length
+  const others = people.length - 1
+  return [
+    { title: 'Add classes', status: classes.length ? `${countOf(classes.length, 'class', 'classes')} added` : 'Grade by grade', done: classes.length > 0, tab: 'Classes' },
+    {
+      title: 'Invite teachers',
+      status: [others && `${others} joined`, invites.length && `${invites.length} invited`].filter(Boolean).join(', ') || 'Each gets a link',
+      done: others + invites.length > 0,
+      tab: 'Teachers',
+    },
+    {
+      title: 'Assign teachers',
+      status: classes.length ? `${chosen} of ${countOf(classes.length, 'class', 'classes')}` : 'Class by class',
+      done: classes.length > 0 && chosen === classes.length,
+      tab: 'Classes',
+    },
+    { title: 'Share codes', status: 'For your students', done: classes.some((row) => row.students > 0), tab: 'Classes' },
+  ]
+}
 
 export const countOf = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
