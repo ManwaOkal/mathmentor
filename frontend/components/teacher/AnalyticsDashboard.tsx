@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Users, X, ChevronDown, Download, Loader2, Eye, TrendingUp, Search, ArrowUp, ArrowDown, Minus, Filter, AlertCircle } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth/useAuth'
+import { useRefresh } from '@/lib/useRefresh'
 import { downloadProgress, formatTime, hasScore, statusLabel, type ClassProgress, type ProgressTotals } from '@/lib/progressReport'
 
 // Component for individual activity item with collapsible feedback
@@ -275,18 +276,8 @@ export default function AnalyticsDashboard({ classroomId, classroomName }: Analy
 
   useEffect(() => {
     fetchAnalytics()
-    
-    // Refresh every 5 minutes, and when the teacher comes back to the page
-    const refreshIfVisible = () => {
-      if (!document.hidden) fetchAnalytics()
-    }
-    const interval = setInterval(refreshIfVisible, 300000)
-    document.addEventListener('visibilitychange', refreshIfVisible)
-    return () => {
-      clearInterval(interval)
-      document.removeEventListener('visibilitychange', refreshIfVisible)
-    }
   }, [fetchAnalytics])
+  useRefresh(fetchAnalytics, 5 * 60 * 1000, session)
 
   // Filtered and sorted students
   const filteredAndSortedStudents = useMemo(() => {

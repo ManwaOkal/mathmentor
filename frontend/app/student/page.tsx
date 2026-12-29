@@ -6,6 +6,7 @@ import JoinClassroom from '@/components/student/JoinClassroom'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth/useAuth'
+import { useRefresh } from '@/lib/useRefresh'
 import { UserRole } from '@/lib/auth/types'
 import Navbar from '@/components/Navbar'
 import Auth from '@/components/Auth'
@@ -44,6 +45,7 @@ function StudentPageContent() {
   const [activitiesFailed, setActivitiesFailed] = useState(false)
   const [expandedActivities, setExpandedActivities] = useState<Set<string>>(new Set())
   const isLoadingRef = useRef(false)
+  const hasLoadedRef = useRef(false)
   
   // Cache for activities with timestamps
   const activitiesCache = useRef<Map<string, { data: any[], timestamp: number }>>(new Map())
@@ -58,7 +60,8 @@ function StudentPageContent() {
     
     try {
       isLoadingRef.current = true
-      setLoading(true)
+      // Later refreshes leave the list on screen
+      if (!hasLoadedRef.current) setLoading(true)
       
       // Check if user is logged in
       if (!user || !session) {
@@ -79,6 +82,7 @@ function StudentPageContent() {
       
       setClassrooms(classroomsList)
       setLoadFailed(false)
+      hasLoadedRef.current = true
     } catch (error) {
       // Keep any classrooms already on screen
       setLoadFailed(true)
@@ -173,31 +177,18 @@ function StudentPageContent() {
     }
   }, [user, profile, session, authLoading, loadClassrooms])
 
-  // Set up polling interval only when ready (poll every 30 seconds instead of 5)
-  useEffect(() => {
-    if (!user || !session || authLoading) {
-      return
+  const refresh = useCallback(() => {
+    loadClassrooms()
+    
+    // Refresh activities if cache is stale and classroom is selected
+    if (selectedClassroomId) {
+      const cached = activitiesCache.current.get(selectedClassroomId)
+      if (!cached || (Date.now() - cached.timestamp) >= CACHE_DURATION) {
+        loadActivities(selectedClassroomId, false, true)
+      }
     }
-    
-    // Initial load happens in the other useEffect, so we can wait a bit before polling
-    const interval = setInterval(() => {
-      // Only poll if user and session are still available and we're not already loading
-      if (user && session && !isLoadingRef.current) {
-        loadClassrooms()
-      }
-      
-      // Refresh activities if cache is stale and classroom is selected
-      if (selectedClassroomId) {
-        const cached = activitiesCache.current.get(selectedClassroomId)
-        if (!cached || (Date.now() - cached.timestamp) >= CACHE_DURATION) {
-          // Cache expired, refresh
-          loadActivities(selectedClassroomId, false, true)
-        }
-      }
-    }, 30000) // Poll every 30 seconds instead of 5
-    
-    return () => clearInterval(interval)
-  }, [user, session, authLoading, loadClassrooms, selectedClassroomId, loadActivities])
+  }, [loadClassrooms, selectedClassroomId, loadActivities])
+  useRefresh(refresh, 30000, session)
 
   // Load activities when classroom is selected (sync on initial load)
   useEffect(() => {

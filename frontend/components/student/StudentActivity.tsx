@@ -324,7 +324,9 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
 
   // Auto-save periodically, when the page is hidden, and when leaving. The messages come from
   // a ref so that a new message does not rerun this and save the previous version on top of it.
+  // Nothing is sent while nothing has changed, such as in a page left open in the background.
   const latestMessages = useRef(messages)
+  const lastSaved = useRef<{ messages: Message[], seconds: number } | null>(null)
   useEffect(() => {
     latestMessages.current = messages
   }, [messages])
@@ -334,9 +336,12 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
     if (!studentActivityId || completed || !sessionToken) return
 
     const save = () => {
-      if (latestMessages.current.length > 0) {
-        api.saveConversation(studentActivityId, toSavedHistory(latestMessages.current), sessionToken, activeSeconds()).catch(() => {})
-      }
+      const now = { messages: latestMessages.current, seconds: activeSeconds() }
+      const saved = lastSaved.current
+      if (now.messages.length === 0 || (saved?.messages === now.messages && saved.seconds === now.seconds)) return
+      api.saveConversation(studentActivityId, toSavedHistory(now.messages), sessionToken, now.seconds)
+        .then(() => { lastSaved.current = now })
+        .catch(() => {})
     }
     const saveWhenHidden = () => {
       if (document.hidden) save()
