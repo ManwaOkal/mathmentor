@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Navbar from '@/components/Navbar'
-import LaptopFrame from '@/components/landing/LaptopFrame'
+import DeviceFrame from '@/components/landing/DeviceFrame'
 import StudentDemo from '@/components/landing/StudentScreens'
 import Auth from '@/components/Auth'
 import { useAuth } from '@/lib/auth/useAuth'
@@ -194,9 +194,9 @@ export default function StudentsPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center">
-                <LaptopFrame>
+                <DeviceFrame>
                   <StudentDemo start="join" />
-                </LaptopFrame>
+                </DeviceFrame>
               </div>
             </div>
 
@@ -216,9 +216,9 @@ export default function StudentsPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center lg:order-1">
-                <LaptopFrame>
+                <DeviceFrame>
                   <StudentDemo start="classes" />
-                </LaptopFrame>
+                </DeviceFrame>
               </div>
             </div>
 
@@ -238,9 +238,9 @@ export default function StudentsPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center">
-                <LaptopFrame>
+                <DeviceFrame>
                   <StudentDemo start="activities" />
-                </LaptopFrame>
+                </DeviceFrame>
               </div>
             </div>
 
@@ -254,9 +254,9 @@ export default function StudentsPage() {
                 <div className="p-3 text-xs font-semibold text-slate-800">Step 4</div>
               </div>
               <div className="relative w-full flex items-center justify-center order-2 lg:order-1">
-                <LaptopFrame>
+                <DeviceFrame>
                   <StudentDemo start="lesson" />
-                </LaptopFrame>
+                </DeviceFrame>
               </div>
               <div className="space-y-6 relative z-10 order-1 lg:order-2">
                 <h3 className="text-3xl sm:text-4xl font-semibold text-[#1f1f1f] leading-tight">Start Learning</h3>
@@ -282,9 +282,9 @@ export default function StudentsPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center">
-                <LaptopFrame>
+                <DeviceFrame>
                   <StudentDemo start="feedback" />
-                </LaptopFrame>
+                </DeviceFrame>
               </div>
             </div>
           </div>

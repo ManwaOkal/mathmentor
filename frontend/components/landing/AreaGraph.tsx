@@ -72,13 +72,13 @@ export default function AreaGraph({ graph, solved, onExplore }: { graph: GraphSt
       type="button"
       onClick={onExplore}
       aria-label="Explore the graph"
-      className={`${pressable} group relative mx-1 mb-1 flex min-h-0 flex-1 flex-col rounded-md px-1 pb-1 text-left hover:bg-white active:scale-[0.99] sm:mx-1.5 sm:mb-1.5 sm:px-1.5`}
+      className={`${pressable} group relative mx-2 mb-1.5 flex h-[108px] flex-none items-end gap-3 rounded-md px-1 pb-1 text-left hover:bg-white active:scale-[0.99] sm:mx-1.5 sm:h-auto sm:min-h-0 sm:flex-1 sm:flex-col sm:items-stretch sm:gap-0 sm:px-1.5`}
     >
-      <span className="absolute left-2 top-0.5 z-10 flex items-center gap-1 rounded bg-blue-600 px-1 py-0.5 text-[8px] font-semibold text-white shadow-sm group-hover:bg-blue-700 sm:left-4 sm:px-1.5 sm:text-[10px]">
-        <Maximize2 className="h-2 w-2 sm:h-2.5 sm:w-2.5" aria-hidden="true" />
+      <span className="absolute right-1 top-1 z-10 flex items-center gap-1 rounded bg-blue-600 px-2 py-1 text-[10px] font-semibold text-white shadow-sm group-hover:bg-blue-700 sm:left-4 sm:right-auto sm:top-0.5 sm:px-1.5 sm:py-0.5 sm:text-[10px]">
+        <Maximize2 className="h-2.5 w-2.5" aria-hidden="true" />
         Explore
       </span>
-      <svg viewBox="0 0 190 136" className="min-h-0 w-full flex-1" aria-hidden="true">
+      <svg viewBox="0 0 190 136" className="h-full w-auto flex-none sm:h-auto sm:min-h-0 sm:w-full sm:flex-1" aria-hidden="true">
         <g style={fade(!extra)}>
         {[3, 6, 9].map((y) => (
           <line key={y} x1={X(0)} x2={X(3.1)} y1={Y(y)} y2={Y(y)} stroke="#e2e8f0" strokeWidth="0.75" />
@@ -136,7 +136,7 @@ export default function AreaGraph({ graph, solved, onExplore }: { graph: GraphSt
         })}
       </svg>
 
-      <span className="flex w-full flex-wrap items-baseline justify-between gap-x-2 text-[10px] text-slate-600 sm:text-[11px]">
+      <span className="flex min-w-0 flex-1 flex-col gap-1 pb-3 sm:w-full sm:flex-none sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-x-2 sm:gap-y-0 sm:pb-0 text-[12px] text-slate-600 sm:text-[11px]">
         <Maths>
           {extra ? extra.curveLabel : <><V>y</V> = <V>x</V><Sup>2</Sup></>}
         </Maths>

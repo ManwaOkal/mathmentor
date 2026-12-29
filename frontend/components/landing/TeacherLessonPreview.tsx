@@ -173,8 +173,8 @@ const FRAMES: Frame<LessonState>[] = (() => {
 
 function TutorAvatar() {
   return (
-    <span className="mt-px flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-600 sm:h-6 sm:w-6">
-      <Brain className="h-2.5 w-2.5 text-white sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+    <span className="mt-px flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-600 sm:h-6 sm:w-6">
+      <Brain className="h-3 w-3 text-white sm:h-3.5 sm:w-3.5" aria-hidden="true" />
     </span>
   )
 }
@@ -274,24 +274,36 @@ export default function TeacherLessonPreview({ onHome, onResults }: { onHome: ()
     >
       <AppBar title="Area Under a Curve" badge={`Prepared by ${TEACHER}`} onHome={onHome} />
 
-      <div className="flex min-h-0 flex-1">
-        {/* The teacher's plan, and the graph being discussed */}
-        <div className="flex w-[36%] flex-shrink-0 flex-col gap-1.5 border-r border-slate-200 bg-slate-50 sm:gap-2">
-          <div className="flex items-center gap-1.5 bg-slate-900 px-2 py-1.5 text-[9px] font-semibold leading-tight text-white sm:px-3 sm:text-[11px]">
+      <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+        {/* The teacher's plan and the graph being discussed: above the chat on a phone, beside it on a laptop */}
+        <div className="flex flex-shrink-0 flex-col gap-2 border-b border-slate-200 bg-slate-50 sm:w-[36%] sm:border-b-0 sm:border-r">
+          <div className="flex items-center gap-1.5 bg-slate-900 px-2 py-1.5 text-[11px] font-semibold leading-tight text-white sm:px-3 sm:text-[11px]">
             <FileText className="hidden h-3 w-3 flex-shrink-0 sm:block" aria-hidden="true" />
             Your teacher’s lesson plan
+            <span className="ml-auto font-normal text-slate-300 sm:hidden">{solved ? 'All done' : `Step ${step + 1} of ${PLAN.length}`}</span>
+          </div>
+          <div className="px-3 sm:hidden">
+            <div aria-hidden="true" className="flex gap-1">
+              {PLAN.map((label, index) => (
+                <span
+                  key={label}
+                  className={`h-1 flex-1 rounded-full transition-colors duration-500 ${index < step ? 'bg-green-600' : index === step ? 'bg-blue-600' : 'bg-slate-200'}`}
+                />
+              ))}
+            </div>
+            <div className="mt-1.5 text-[12px] font-medium leading-tight text-slate-900">{PLAN[step] ?? 'You finished the plan'}</div>
           </div>
           <ol className="hidden space-y-0.5 px-2 sm:block">
             {PLAN.map((label, index) => (
               <li
                 key={label}
                 aria-current={index === step ? 'step' : undefined}
-                className={`flex items-center gap-1.5 rounded-md px-1 py-[3px] text-[11px] leading-tight transition-colors duration-500 ${
+                className={`flex items-center gap-1.5 rounded-md px-1 py-[3px] text-[13px] sm:text-[11px] leading-tight transition-colors duration-500 ${
                   index === step ? 'bg-blue-100/70 text-slate-900' : 'text-slate-600'
                 }`}
               >
                 <span
-                  className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full text-[9px] font-semibold transition-colors duration-500 ${
+                  className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full text-[11px] sm:text-[9px] font-semibold transition-colors duration-500 ${
                     index < step
                       ? 'bg-green-600 text-white'
                       : index === step
@@ -309,10 +321,10 @@ export default function TeacherLessonPreview({ onHome, onResults }: { onHome: ()
         </div>
 
         {/* The conversation */}
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div
             ref={chatRef}
-            className="scrollbar-hide min-h-0 flex-1 space-y-2.5 overflow-y-auto px-2.5 py-2.5 text-[11px] leading-[1.5] sm:space-y-3.5 sm:px-4 sm:py-3.5 sm:text-[13px]"
+            className="scrollbar-hide min-h-0 flex-1 space-y-2.5 overflow-y-auto px-2.5 py-2.5 text-[13px] leading-[1.5] sm:space-y-3.5 sm:px-4 sm:py-3.5 sm:text-[13px]"
           >
             {MESSAGES.slice(0, state.shown).map((message, index) =>
               message.from === 'student' ? (
@@ -331,7 +343,7 @@ export default function TeacherLessonPreview({ onHome, onResults }: { onHome: ()
                               onClick={() => setAnswer(option)}
                               disabled={solved}
                               aria-pressed={chosen}
-                              className={`min-w-[34px] rounded-md border px-2 py-1 font-semibold transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 sm:min-w-[48px] sm:rounded-lg sm:py-1.5 ${
+                              className={`min-w-[42px] rounded-lg border px-2.5 py-2 font-semibold transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 sm:min-w-[48px] sm:rounded-lg sm:py-1.5 ${
                                 chosen && solved
                                   ? 'border-green-600 bg-green-600 text-white'
                                   : chosen
@@ -366,7 +378,7 @@ export default function TeacherLessonPreview({ onHome, onResults }: { onHome: ()
 
             {offering && (
               <div className="demo-rise flex flex-col items-end gap-1 sm:gap-1.5">
-                <span className="text-[10px] text-slate-500 sm:text-[11px]">{asked.length ? 'Ask another' : 'Now you ask'}</span>
+                <span className="text-[12px] text-slate-500 sm:text-[11px]">{asked.length ? 'Ask another' : 'Now you ask'}</span>
                 {FOLLOW_UPS.map(
                   ({ ask }, question) =>
                     !asked.includes(question) && (
@@ -374,7 +386,7 @@ export default function TeacherLessonPreview({ onHome, onResults }: { onHome: ()
                         key={ask}
                         type="button"
                         onClick={() => setAsked([...asked, question])}
-                        className={`${pressable} flex items-center gap-1 rounded-2xl rounded-br-md border border-blue-300 bg-blue-50 px-2.5 py-1 text-left text-blue-900 hover:border-blue-500 hover:bg-blue-100 sm:px-3 sm:py-1.5`}
+                        className={`${pressable} flex items-center gap-1 rounded-2xl rounded-br-md border border-blue-300 bg-blue-50 px-2.5 py-1.5 text-left text-blue-900 hover:border-blue-500 hover:bg-blue-100 sm:px-3 sm:py-1.5`}
                       >
                         {ask}
                         <ArrowUpRight className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
@@ -386,13 +398,13 @@ export default function TeacherLessonPreview({ onHome, onResults }: { onHome: ()
           </div>
 
           {/* The student's message box */}
-          <div className="flex flex-shrink-0 items-center gap-1.5 border-t border-slate-200 p-1.5 sm:gap-2 sm:p-2.5">
+          <div className="flex flex-shrink-0 items-center gap-2 border-t border-slate-200 p-2 sm:p-2.5">
             {done ? (
-              <div className="mx-auto flex items-center gap-1 text-[11px] font-medium sm:gap-2 sm:text-xs sm:leading-[22px]">
+              <div className="mx-auto flex items-center gap-1 text-[13px] font-medium sm:gap-2 sm:text-xs sm:leading-[22px]">
                 <button
                   type="button"
                   onClick={startAgain}
-                  className={`${pressable} flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100 hover:text-slate-900 sm:px-3`}
+                  className={`${pressable} flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 sm:py-1`}
                 >
                   <RotateCcw className="h-3 w-3" aria-hidden="true" />
                   Replay<span className="hidden sm:inline"> the lesson</span>
@@ -401,7 +413,7 @@ export default function TeacherLessonPreview({ onHome, onResults }: { onHome: ()
                   <button
                     type="button"
                     onClick={onResults}
-                    className={`${pressable} demo-rise whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-white hover:bg-slate-700 sm:px-3`}
+                    className={`${pressable} demo-rise whitespace-nowrap rounded-md bg-slate-900 px-3 py-2 text-white hover:bg-slate-700 sm:py-1`}
                   >
                     See results
                   </button>
@@ -413,7 +425,7 @@ export default function TeacherLessonPreview({ onHome, onResults }: { onHome: ()
                   type="button"
                   onClick={send}
                   aria-label="Ask the next question"
-                  className={`${pressable} flex h-6 min-w-0 flex-1 items-center justify-end overflow-hidden rounded-md border px-2 text-left text-[11px] sm:h-[30px] sm:rounded-lg sm:px-3 sm:text-xs ${
+                  className={`${pressable} flex h-9 min-w-0 flex-1 items-center justify-end overflow-hidden rounded-lg border px-3 text-left text-[13px] sm:h-[30px] sm:rounded-lg sm:px-3 sm:text-xs ${
                     state.draft ? 'border-blue-400 ring-2 ring-blue-100' : 'border-slate-300'
                   }`}
                 >
@@ -430,11 +442,11 @@ export default function TeacherLessonPreview({ onHome, onResults }: { onHome: ()
                   type="button"
                   onClick={send}
                   aria-label="Send"
-                  className={`${pressable} flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-white duration-150 sm:h-[30px] sm:w-[30px] sm:rounded-lg ${
+                  className={`${pressable} flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-white duration-150 sm:h-[30px] sm:w-[30px] sm:rounded-lg ${
                     state.draft ? 'bg-blue-600 hover:bg-blue-700' : 'bg-slate-300 hover:bg-slate-400'
                   } ${state.sending ? 'scale-90 bg-blue-800' : ''}`}
                 >
-                  <Send className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </>
             )}

@@ -80,11 +80,11 @@ export const pressable =
   'cursor-pointer transition active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1'
 
 /**
- * For text fields in a demo. They are set at 16px and drawn at two thirds of
- * that, because iPhones zoom the whole page in on fields with smaller text.
+ * For text fields in a demo. They are set at 16px and drawn smaller, because
+ * iPhones zoom the whole page in on fields with smaller text.
  */
 export const smallField =
-  'absolute left-0 top-0 h-[150%] w-[150%] origin-top-left scale-[0.6667] bg-transparent text-base font-normal text-slate-900 placeholder:text-slate-500 focus:outline-none'
+  'absolute left-0 top-0 h-[125%] w-[125%] origin-top-left scale-[0.8] bg-transparent text-base font-normal text-slate-900 placeholder:text-slate-500 focus:outline-none sm:h-[150%] sm:w-[150%] sm:scale-[0.6667]'
 export const fieldBox =
   'relative overflow-hidden rounded border border-slate-300 bg-white focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 sm:rounded-md'
 
@@ -106,20 +106,21 @@ export function useScreens<Name extends string>(start: Name) {
 /** The app's top bar. */
 export function AppBar({ title, user, badge, onHome }: { title?: string; user?: string; badge?: string; onHome: () => void }) {
   return (
-    <div className="flex h-7 flex-shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-2.5 text-[10px] text-slate-700 sm:h-9 sm:px-3.5 sm:text-xs">
+    <div className="flex h-10 flex-shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3.5 text-[12px] text-slate-700 sm:h-9 sm:px-3.5 sm:text-xs">
       <span className="flex sm:min-w-[84px]">
         <button type="button" onClick={onHome} className={`${pressable} -m-1.5 flex items-center gap-1.5 rounded p-1.5 hover:bg-slate-100 hover:text-slate-900`}>
-          <Home className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+          <Home className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
           <span className="sr-only sm:not-sr-only">Home</span>
         </button>
       </span>
       <span className="min-w-0 flex-1 truncate text-center font-semibold text-slate-900">{title}</span>
       <span className="flex items-center justify-end gap-1.5 whitespace-nowrap sm:min-w-[84px]">
-        {badge && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium sm:text-[10px]">{badge}</span>}
+        {badge && <span className="hidden rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium sm:inline sm:text-[10px]">{badge}</span>}
         {user && (
           <>
-            <User className="h-3 w-3 text-slate-500" aria-hidden="true" />
-            {user}
+            <User className="h-4 w-4 text-slate-500 sm:h-3 sm:w-3" aria-hidden="true" />
+            {/* A phone has room for the title or the name */}
+            <span className={title ? 'hidden sm:inline' : undefined}>{user}</span>
           </>
         )}
       </span>
@@ -149,14 +150,14 @@ export function TeacherTabs({ active, code, onSelect }: { active: TeacherTab; co
   }
 
   return (
-    <div className="flex h-6 flex-shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-1 text-[10px] text-slate-600 sm:h-8 sm:gap-2 sm:px-2 sm:text-[11px]">
+    <div className="flex h-9 flex-shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-1 text-[12px] text-slate-600 sm:h-8 sm:gap-2 sm:px-2 sm:text-[11px]">
       {TEACHER_TABS.map((tab) => (
         <button
           key={tab}
           type="button"
           onClick={() => onSelect(tab)}
           aria-current={tab === active ? 'page' : undefined}
-          className={`${pressable} flex h-full items-center border-b-2 px-1.5 ${
+          className={`${pressable} flex h-full flex-1 items-center justify-center border-b-2 px-1.5 sm:flex-none ${
             tab === active ? 'border-slate-900 font-medium text-slate-900' : 'border-transparent hover:text-slate-900'
           }`}
         >
@@ -167,7 +168,7 @@ export function TeacherTabs({ active, code, onSelect }: { active: TeacherTab; co
         type="button"
         onClick={copyCode}
         aria-label={`Copy join code ${code}`}
-        className={`${pressable} ml-auto flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[9px] hover:border-slate-400 sm:text-[10px]`}
+        className={`${pressable} ml-auto hidden items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] hover:border-slate-400 sm:flex sm:text-[10px]`}
       >
         <span className="hidden sm:inline">Join Code:</span>
         <strong className="font-semibold">{copied ? 'Copied' : code}</strong>
@@ -177,12 +178,12 @@ export function TeacherTabs({ active, code, onSelect }: { active: TeacherTab; co
   )
 }
 
-// The widths these screens are drawn for, with phone and larger text sizes
-const PHONE_WIDTH = 400
+// The widths these screens are drawn for, on the phone and on the laptop
+const PHONE_WIDTH = 280
 const FULL_WIDTH = 560
 
 /**
- * Wraps a whole demo screen. On a smaller laptop the screen shrinks as one
+ * Wraps a whole demo screen. On a smaller device the screen shrinks as one
  * piece, so nothing is cut off.
  */
 export function Screen({ label, children }: { label: string; children: React.ReactNode }) {

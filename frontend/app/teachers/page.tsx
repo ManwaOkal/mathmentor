@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Navbar from '@/components/Navbar'
 import Auth from '@/components/Auth'
-import LaptopFrame from '@/components/landing/LaptopFrame'
+import DeviceFrame from '@/components/landing/DeviceFrame'
 import TeacherDemo from '@/components/landing/TeacherScreens'
 import { useAuth } from '@/lib/auth/useAuth'
 import { useRouter } from 'next/navigation'
@@ -194,9 +194,9 @@ export default function TeachersPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center">
-                <LaptopFrame>
+                <DeviceFrame>
                   <TeacherDemo start="classrooms" />
-                </LaptopFrame>
+                </DeviceFrame>
               </div>
             </div>
 
@@ -216,9 +216,9 @@ export default function TeachersPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center lg:order-1">
-                <LaptopFrame>
+                <DeviceFrame>
                   <TeacherDemo start="create" />
-                </LaptopFrame>
+                </DeviceFrame>
               </div>
             </div>
 
@@ -238,9 +238,9 @@ export default function TeachersPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center lg:order-2">
-                <LaptopFrame>
+                <DeviceFrame>
                   <TeacherDemo start="activities" />
-                </LaptopFrame>
+                </DeviceFrame>
               </div>
             </div>
 
@@ -260,9 +260,9 @@ export default function TeachersPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center order-2 lg:order-1">
-                <LaptopFrame>
+                <DeviceFrame>
                   <TeacherDemo start="fine-tuning" />
-                </LaptopFrame>
+                </DeviceFrame>
               </div>
             </div>
 
@@ -282,9 +282,9 @@ export default function TeachersPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center lg:order-2">
-                <LaptopFrame>
+                <DeviceFrame>
                   <TeacherDemo start="progress" />
-                </LaptopFrame>
+                </DeviceFrame>
               </div>
             </div>
 
@@ -304,9 +304,9 @@ export default function TeachersPage() {
                 </p>
               </div>
               <div className="relative w-full flex items-center justify-center order-2 lg:order-1">
-                <LaptopFrame>
+                <DeviceFrame>
                   <TeacherDemo start="analytics" />
-                </LaptopFrame>
+                </DeviceFrame>
               </div>
             </div>
           </div>

@@ -6,7 +6,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import Auth from '@/components/Auth'
 import Navbar from '@/components/Navbar'
-import LaptopFrame from '@/components/landing/LaptopFrame'
+import DeviceFrame from '@/components/landing/DeviceFrame'
 import StudentDemo from '@/components/landing/StudentScreens'
 import { 
   CheckCircle,
@@ -212,9 +212,9 @@ function HomeContent() {
             </div>
 
             {/* Right: lesson chat showing the teacher's plan */}
-            <LaptopFrame maxWidth={720}>
+            <DeviceFrame maxWidth={720}>
               <StudentDemo start="lesson" />
-            </LaptopFrame>
+            </DeviceFrame>
           </div>
         </div>
       </section>
