@@ -1432,7 +1432,7 @@ async def get_activity_introduction(
         if not student_first_name or student_first_name == '':
             student_first_name = 'Student'
         
-        introduction = f"Hi {student_first_name}! I'm MathMentor, your math tutor. Today we'll be working on **{activity_title}**, a lesson your teacher prepared for you. This will help you practice {learning_objective_summary}. Take your time, try things out, and don't worry about getting everything right the first time - this activity is here to help you learn! When you're ready, let's begin!"
+        introduction = f"Hi {student_first_name}! I'm MathMentor, your tutor. Today we'll be working on **{activity_title}**, a lesson your teacher prepared for you. This will help you practice {learning_objective_summary}. Take your time, try things out, and don't worry about getting everything right the first time - this activity is here to help you learn! When you're ready, let's begin!"
         
         return {"introduction": introduction}
     except HTTPException:
@@ -1678,7 +1678,7 @@ Response:"""
         generator = ResponseGenerator()
         response = generator.generate_response(
             prompt=prompt,
-            max_tokens=1000  # Room for a short reply and the lesson block, with a picture
+            max_tokens=1600  # Room for a short reply, some code and the lesson block, with a picture
         )
         response, lesson = split_reply(response, lesson_plan, current_step)
         

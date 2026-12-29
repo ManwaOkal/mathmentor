@@ -311,7 +311,9 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
   useEffect(() => {
     if (inputRef.current) {
       inputRef.current.style.height = 'auto'
-      inputRef.current.style.height = `${Math.min(inputRef.current.scrollHeight, 120)}px`
+      const height = inputRef.current.scrollHeight
+      inputRef.current.style.height = `${Math.min(height, 240)}px`
+      inputRef.current.style.overflowY = height > 240 ? 'auto' : 'hidden'
     }
   }, [input])
 
@@ -671,7 +673,7 @@ You've shown excellent mathematical thinking throughout this activity. Keep up t
                   <div className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} max-w-[95%] sm:max-w-[90%] md:max-w-[85%] min-w-0 flex-1`}>
                     {isUser ? (
                       <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-2xl rounded-tr-sm px-4 sm:px-5 py-3 sm:py-3.5 shadow-lg shadow-blue-500/20 break-words overflow-wrap-anywhere w-full">
-                        <p className="text-[15px] sm:text-base leading-relaxed whitespace-pre-wrap font-normal text-white break-words">{message.content}</p>
+                        <p className={`leading-relaxed whitespace-pre-wrap font-normal text-white break-words ${/\n[ \t]{2,}\S/.test(message.content) ? 'font-mono text-sm' : 'text-[15px] sm:text-base'}`}>{message.content}</p>
                       </div>
                     ) : (
                       <div className="w-full min-w-0">
@@ -746,17 +748,24 @@ You've shown excellent mathematical thinking throughout this activity. Keep up t
                 <div className="flex-1 relative">
                   <div className="absolute inset-0 bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl blur-sm opacity-50"></div>
                   <div className="relative bg-white border-2 border-slate-200 rounded-xl px-4 sm:px-5 py-3 sm:py-3.5 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20 transition-all duration-200 shadow-sm">
-                    <input
-                      type="text"
+                    <textarea
+                      ref={inputRef}
+                      rows={1}
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        // Enter sends, and Shift+Enter starts a new line
+                        if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+                        e.preventDefault()
+                        e.currentTarget.form?.requestSubmit()
+                      }}
                       placeholder={
                         currentPhase === 'teach' ? "Ask a question..." :
                         currentPhase === 'practice' ? "Share your thinking..." :
                         currentPhase === 'evaluate' ? "Show what you've learned..." :
                         "Type your message..."
                       }
-                      className="w-full border-none outline-none bg-transparent text-slate-900 placeholder-slate-400 text-sm sm:text-[15px] leading-relaxed"
+                      className="block w-full resize-none overflow-hidden border-none bg-transparent text-sm leading-relaxed text-slate-900 placeholder-slate-400 outline-none sm:text-[15px]"
                       aria-label="Your message"
                     />
                   </div>

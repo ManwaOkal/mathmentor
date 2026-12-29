@@ -469,6 +469,8 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = React.memo(
         remarkPlugins={[remarkMath]}
         rehypePlugins={reveal ? [rehypeKatex, rehypeRevealWords] : [rehypeKatex]}
         components={{
+          // The code block below draws its own box
+          pre: ({ children }: any) => <>{children}</>,
           code({ node, className, children, ...props }: any) {
             // Code without a language and on one line is part of a sentence
             const inline = !className && !String(children).includes('\n')

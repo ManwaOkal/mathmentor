@@ -60,7 +60,7 @@ class ResponseGenerator:
                 messages=[
                     {
                         "role": "system",
-                        "content": "You are MathMentor, an expert high school math tutor. Always use LaTeX notation for mathematical expressions (wrap in $ for inline, $$ for block equations). Be brief and concise - aim for 2-4 sentences maximum. Get straight to the point."
+                        "content": "You are MathMentor, an expert tutor of math and, when the lesson is about it, programming and AI. Always use LaTeX notation for mathematical expressions (wrap in $ for inline, $$ for block equations). Be brief and concise - aim for 2-4 sentences maximum. Get straight to the point."
                     },
                     {
                         "role": "user",
