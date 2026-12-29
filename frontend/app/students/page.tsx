@@ -3,13 +3,7 @@
 import { useEffect, useState } from 'react'
 import Navbar from '@/components/Navbar'
 import LaptopFrame from '@/components/landing/LaptopFrame'
-import {
-  JoinClassroomScreen,
-  MyClassesScreen,
-  AssignedActivitiesScreen,
-  FeedbackScreen,
-} from '@/components/landing/StudentScreens'
-import TeacherLessonPreview from '@/components/landing/TeacherLessonPreview'
+import StudentDemo from '@/components/landing/StudentScreens'
 import Auth from '@/components/Auth'
 import { useAuth } from '@/lib/auth/useAuth'
 import { useRouter } from 'next/navigation'
@@ -201,7 +195,7 @@ export default function StudentsPage() {
               </div>
               <div className="relative w-full flex items-center justify-center">
                 <LaptopFrame>
-                  <JoinClassroomScreen />
+                  <StudentDemo start="join" />
                 </LaptopFrame>
               </div>
             </div>
@@ -223,7 +217,7 @@ export default function StudentsPage() {
               </div>
               <div className="relative w-full flex items-center justify-center lg:order-1">
                 <LaptopFrame>
-                  <MyClassesScreen />
+                  <StudentDemo start="classes" />
                 </LaptopFrame>
               </div>
             </div>
@@ -245,7 +239,7 @@ export default function StudentsPage() {
               </div>
               <div className="relative w-full flex items-center justify-center">
                 <LaptopFrame>
-                  <AssignedActivitiesScreen />
+                  <StudentDemo start="activities" />
                 </LaptopFrame>
               </div>
             </div>
@@ -261,7 +255,7 @@ export default function StudentsPage() {
               </div>
               <div className="relative w-full flex items-center justify-center order-2 lg:order-1">
                 <LaptopFrame>
-                  <TeacherLessonPreview />
+                  <StudentDemo start="lesson" />
                 </LaptopFrame>
               </div>
               <div className="space-y-6 relative z-10 order-1 lg:order-2">
@@ -289,7 +283,7 @@ export default function StudentsPage() {
               </div>
               <div className="relative w-full flex items-center justify-center">
                 <LaptopFrame>
-                  <FeedbackScreen />
+                  <StudentDemo start="feedback" />
                 </LaptopFrame>
               </div>
             </div>

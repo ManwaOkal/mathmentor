@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, Home, Share2, User } from 'lucide-react'
+import { Check, Home, Share2, User } from 'lucide-react'
 
 /** Text typeset like KaTeX, using the KaTeX fonts the app already loads. */
 export function Maths({ children }: { children: React.ReactNode }) {
@@ -75,13 +75,43 @@ export function Caret() {
   return <span aria-hidden="true" className="demo-caret ml-px inline-block h-[1.1em] w-[1.5px] translate-y-[0.2em] bg-blue-600" />
 }
 
+/** Added to everything a visitor can press. */
+export const pressable =
+  'cursor-pointer transition active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1'
+
+/**
+ * For text fields in a demo. They are set at 16px and drawn at two thirds of
+ * that, because iPhones zoom the whole page in on fields with smaller text.
+ */
+export const smallField =
+  'absolute left-0 top-0 h-[150%] w-[150%] origin-top-left scale-[0.6667] bg-transparent text-base font-normal text-slate-900 placeholder:text-slate-500 focus:outline-none'
+export const fieldBox =
+  'relative overflow-hidden rounded border border-slate-300 bg-white focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 sm:rounded-md'
+
+/** The screen a demo is on. Pressing a button moves to another one, as it would in the app. */
+export function useScreens<Name extends string>(start: Name) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [screen, setScreen] = useState(start)
+  const [moved, setMoved] = useState(false)
+
+  const go = (next: Name) => {
+    setScreen(next)
+    setMoved(true)
+    // The button that was pressed is about to go, so keep keyboard focus inside the demo
+    ref.current?.focus({ preventScroll: true })
+  }
+  return { ref, screen, moved, go }
+}
+
 /** The app's top bar. */
-export function AppBar({ title, user, badge }: { title?: string; user?: string; badge?: string }) {
+export function AppBar({ title, user, badge, onHome }: { title?: string; user?: string; badge?: string; onHome: () => void }) {
   return (
     <div className="flex h-7 flex-shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-2.5 text-[10px] text-slate-700 sm:h-9 sm:px-3.5 sm:text-xs">
-      <span className="flex items-center gap-1.5 sm:min-w-[84px]">
-        <Home className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-        <span className="hidden sm:inline">Home</span>
+      <span className="flex sm:min-w-[84px]">
+        <button type="button" onClick={onHome} className={`${pressable} -m-1.5 flex items-center gap-1.5 rounded p-1.5 hover:bg-slate-100 hover:text-slate-900`}>
+          <Home className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+          <span className="sr-only sm:not-sr-only">Home</span>
+        </button>
       </span>
       <span className="min-w-0 flex-1 truncate text-center font-semibold text-slate-900">{title}</span>
       <span className="flex items-center justify-end gap-1.5 whitespace-nowrap sm:min-w-[84px]">
@@ -90,7 +120,6 @@ export function AppBar({ title, user, badge }: { title?: string; user?: string; 
           <>
             <User className="h-3 w-3 text-slate-500" aria-hidden="true" />
             {user}
-            <ChevronDown className="h-3 w-3 text-slate-400" aria-hidden="true" />
           </>
         )}
       </span>
@@ -102,25 +131,48 @@ export const TEACHER = 'Ms. Achieng'
 export const JOIN_CODE = '7C4E9A'
 export const CLASS_NAME = 'Calculus: Area and Integrals'
 
+export type TeacherTab = 'Activities' | 'Fine-Tuning' | 'Analytics'
+const TEACHER_TABS: TeacherTab[] = ['Activities', 'Fine-Tuning', 'Analytics']
+
 /** The classroom tabs a teacher sees. */
-export function TeacherTabs({ active }: { active: 'Activities' | 'Fine-Tuning' | 'Analytics' }) {
+export function TeacherTabs({ active, code, onSelect }: { active: TeacherTab; code: string; onSelect: (tab: TeacherTab) => void }) {
+  const [copied, setCopied] = useState(false)
+
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(code)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1800)
+    } catch {
+      // The browser said no, so the code is still there to read
+    }
+  }
+
   return (
-    <div className="flex h-6 flex-shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-2.5 text-[10px] text-slate-600 sm:h-8 sm:gap-5 sm:px-3.5 sm:text-[11px]">
-      {['Activities', 'Fine-Tuning', 'Analytics'].map((tab) => (
-        <span
+    <div className="flex h-6 flex-shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-1 text-[10px] text-slate-600 sm:h-8 sm:gap-2 sm:px-2 sm:text-[11px]">
+      {TEACHER_TABS.map((tab) => (
+        <button
           key={tab}
-          className={`flex h-full items-center border-b-2 ${
-            tab === active ? 'border-slate-900 font-medium text-slate-900' : 'border-transparent'
+          type="button"
+          onClick={() => onSelect(tab)}
+          aria-current={tab === active ? 'page' : undefined}
+          className={`${pressable} flex h-full items-center border-b-2 px-1.5 ${
+            tab === active ? 'border-slate-900 font-medium text-slate-900' : 'border-transparent hover:text-slate-900'
           }`}
         >
           {tab}
-        </span>
+        </button>
       ))}
-      <span className="ml-auto flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[9px] sm:text-[10px]">
+      <button
+        type="button"
+        onClick={copyCode}
+        aria-label={`Copy join code ${code}`}
+        className={`${pressable} ml-auto flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[9px] hover:border-slate-400 sm:text-[10px]`}
+      >
         <span className="hidden sm:inline">Join Code:</span>
-        <strong className="font-semibold">{JOIN_CODE}</strong>
-        <Share2 className="h-2.5 w-2.5" aria-hidden="true" />
-      </span>
+        <strong className="font-semibold">{copied ? 'Copied' : code}</strong>
+        {copied ? <Check className="h-2.5 w-2.5 text-green-700" aria-hidden="true" /> : <Share2 className="h-2.5 w-2.5" aria-hidden="true" />}
+      </button>
     </div>
   )
 }
@@ -131,7 +183,7 @@ const FULL_WIDTH = 560
 
 /**
  * Wraps a whole demo screen. On a smaller laptop the screen shrinks as one
- * piece, so nothing is cut off. Its text is described once for screen readers.
+ * piece, so nothing is cut off.
  */
 export function Screen({ label, children }: { label: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -151,7 +203,7 @@ export function Screen({ label, children }: { label: string; children: React.Rea
   return (
     <div ref={ref} className="h-full overflow-hidden">
       <div
-        role="img"
+        role="group"
         aria-label={label}
         className="flex origin-top-left select-none flex-col bg-slate-50 text-left leading-snug text-slate-700"
         style={{ width: `${100 / scale}%`, height: `${100 / scale}%`, transform: `scale(${scale})` }}

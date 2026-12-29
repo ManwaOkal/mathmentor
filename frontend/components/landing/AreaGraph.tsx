@@ -1,4 +1,5 @@
-import { Maths, Sup, V } from './demoUi'
+import { Maximize2 } from 'lucide-react'
+import { Maths, pressable, Sup, V } from './demoUi'
 
 /**
  * The area under y = x² from 0 to 3.
@@ -6,8 +7,9 @@ import { Maths, Sup, V } from './demoUi'
  *  area    the exact area
  *  sliver  the exact area with one thin strip at its right edge
  *  ask     the area from 0 to 2 that the visitor is asked for
+ * and the other curves that come up in the visitor's own questions
  */
-export type GraphState = { mode: 'strips'; strips: number } | { mode: 'area' | 'sliver' | 'ask' }
+export type GraphState = { mode: 'strips'; strips: number } | { mode: 'area' | 'sliver' | 'ask' | ExtraName }
 
 export const STRIP_COUNTS = [3, 6, 12, 24, 48]
 
@@ -22,15 +24,62 @@ const estimate = (n: number) => {
   return Number(total.toFixed(1))
 }
 
+/** One curve drawn across the whole graph, with its area filled in above and below the axis. */
+function drawExtra(f: (x: number) => number, from: number, to: number, low: number, high: number) {
+  const toX = (x: number) => X(0) + ((x - from) / (to - from)) * 168
+  const toY = (y: number) => 122 - ((y - low) / (high - low)) * 112
+  const points = Array.from({ length: 81 }, (_, n) => from + ((to - from) * n) / 80)
+  const trace = (g: (x: number) => number) => points.map((x) => `L${toX(x).toFixed(1)} ${toY(g(x)).toFixed(1)}`).join('')
+  const close = (g: (x: number) => number) => `M${toX(from)} ${toY(0)}${trace(g)}L${toX(to)} ${toY(0)}Z`
+  return {
+    curve: trace(f).replace('L', 'M'),
+    above: close((x) => Math.max(f(x), 0)),
+    below: close((x) => Math.min(f(x), 0)),
+    axis: toY(0),
+  }
+}
+
+type ExtraName = 'wave' | 'speed' | 'bell'
+const EXTRAS: Record<ExtraName, ReturnType<typeof drawExtra> & { curveLabel: React.ReactNode; result: string }> = {
+  wave: {
+    ...drawExtra(Math.sin, 0, 2 * Math.PI, -1.15, 1.5),
+    curveLabel: <><V>y</V> = sin <V>x</V></>,
+    result: '2 − 2 = 0',
+  },
+  speed: {
+    ...drawExtra((t) => 8 * t * Math.exp(-0.55 * t), 0, 8, 0, 6.8),
+    curveLabel: 'Speed over time',
+    result: 'Area = distance',
+  },
+  bell: {
+    ...drawExtra((x) => Math.exp(-x * x), -2.4, 2.4, 0, 1.35),
+    curveLabel: <><V>y</V> = <V>e</V><Sup>−<V>x</V>²</Sup></>,
+    result: 'Area ≈ 1.77',
+  },
+}
+const EXTRA_NAMES = Object.keys(EXTRAS) as ExtraName[]
+const isExtra = (mode: string): mode is ExtraName => mode in EXTRAS
+
 const fade = (on: boolean) => ({ opacity: on ? 1 : 0, transition: 'opacity 500ms ease' })
 
-export default function AreaGraph({ graph, solved }: { graph: GraphState; solved: boolean }) {
+export default function AreaGraph({ graph, solved, onExplore }: { graph: GraphState; solved: boolean; onExplore: () => void }) {
   const { mode } = graph
+  const extra = isExtra(mode) ? EXTRAS[mode] : null
   const strips = graph.mode === 'strips' ? graph.strips : 0
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col px-2 pb-2 sm:px-3 sm:pb-2.5">
+    <button
+      type="button"
+      onClick={onExplore}
+      aria-label="Explore the graph"
+      className={`${pressable} group relative mx-1 mb-1 flex min-h-0 flex-1 flex-col rounded-md px-1 pb-1 text-left hover:bg-white active:scale-[0.99] sm:mx-1.5 sm:mb-1.5 sm:px-1.5`}
+    >
+      <span className="absolute left-2 top-0.5 z-10 flex items-center gap-1 rounded bg-blue-600 px-1 py-0.5 text-[8px] font-semibold text-white shadow-sm group-hover:bg-blue-700 sm:left-4 sm:px-1.5 sm:text-[10px]">
+        <Maximize2 className="h-2 w-2 sm:h-2.5 sm:w-2.5" aria-hidden="true" />
+        Explore
+      </span>
       <svg viewBox="0 0 190 136" className="min-h-0 w-full flex-1" aria-hidden="true">
+        <g style={fade(!extra)}>
         {[3, 6, 9].map((y) => (
           <line key={y} x1={X(0)} x2={X(3.1)} y1={Y(y)} y2={Y(y)} stroke="#e2e8f0" strokeWidth="0.75" />
         ))}
@@ -72,19 +121,32 @@ export default function AreaGraph({ graph, solved }: { graph: GraphState; solved
             {x}
           </text>
         ))}
+        </g>
+
+        {EXTRA_NAMES.map((name) => {
+          const { curve, above, below, axis } = EXTRAS[name]
+          return (
+            <g key={name} style={fade(mode === name)}>
+              <path d={above} fill="#93c5fd" />
+              <path d={below} fill="#fca5a5" />
+              <path d={curve} fill="none" stroke="#1d4ed8" strokeWidth="2.2" strokeLinecap="round" />
+              <path d={`M${X(0)} 4 V122 M${X(0)} ${axis} H186`} fill="none" stroke="#64748b" strokeWidth="1.1" />
+            </g>
+          )
+        })}
       </svg>
 
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-[10px] text-slate-600 sm:text-[11px]">
+      <span className="flex w-full flex-wrap items-baseline justify-between gap-x-2 text-[10px] text-slate-600 sm:text-[11px]">
         <Maths>
-          <V>y</V> = <V>x</V>
-          <Sup>2</Sup>
+          {extra ? extra.curveLabel : <><V>y</V> = <V>x</V><Sup>2</Sup></>}
         </Maths>
         <span className="font-semibold tabular-nums text-slate-900">
           {graph.mode === 'strips' && `${strips} strips ≈ ${estimate(strips)}`}
           {(mode === 'area' || mode === 'sliver') && 'Area = 9'}
           {mode === 'ask' && (solved ? 'Area = 8/3' : 'Area = ?')}
+          {extra?.result}
         </span>
-      </div>
-    </div>
+      </span>
+    </button>
   )
 }

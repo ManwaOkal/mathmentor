@@ -27,13 +27,14 @@ export function typeText<S>(text: string, toState: (typed: string) => S): Frame<
 
 /**
  * Plays frames in order while the demo is on screen, and pauses when it is
- * not. Visitors who ask for reduced motion go straight to the last frame.
- * `frames` must be a constant defined outside the component.
+ * not, or while `paused`. Visitors who ask for reduced motion go straight to
+ * the last frame, as do demos that start `finished`. `frames` must be a
+ * constant defined outside the component.
  */
-export function useDemoPlayer<S>(frames: Frame<S>[]) {
+export function useDemoPlayer<S>(frames: Frame<S>[], { finished = false, paused = false } = {}) {
   const ref = useRef<HTMLDivElement>(null)
   const last = frames.length - 1
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState(finished ? last : 0)
   const [run, setRun] = useState(0)
   const [inView, setInView] = useState(false)
 
@@ -53,10 +54,10 @@ export function useDemoPlayer<S>(frames: Frame<S>[]) {
   }, [last])
 
   useEffect(() => {
-    if (!inView || index >= last) return
+    if (!inView || paused || index >= last) return
     const timer = setTimeout(() => setIndex(index + 1), frames[index].hold)
     return () => clearTimeout(timer)
-  }, [frames, inView, index, last])
+  }, [frames, inView, paused, index, last])
 
   const replay = useCallback(() => {
     setInView(true)
@@ -64,5 +65,16 @@ export function useDemoPlayer<S>(frames: Frame<S>[]) {
     setRun((n) => n + 1)
   }, [])
 
-  return { ref, state: frames[index].state, done: index === last, run, replay }
+  const jumpTo = useCallback((frame: number) => {
+    setInView(true)
+    setIndex(frame)
+  }, [])
+
+  /** For a visitor who presses a button before the demo does: moves ahead to the next matching moment. */
+  const skipTo = (matches: (state: S) => boolean) => {
+    const next = frames.findIndex((frame, n) => n > index && matches(frame.state))
+    if (next > index) jumpTo(next)
+  }
+
+  return { ref, state: frames[index].state, done: index === last, run, replay, jumpTo, skipTo }
 }

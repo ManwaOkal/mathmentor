@@ -174,7 +174,7 @@ export default function Auth() {
 
   if (loading) {
     return (
-      <div className="flex items-center space-x-2">
+      <div className="hidden md:flex items-center space-x-2">
         <div className="w-4 h-4 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin"></div>
       </div>
     )
@@ -233,7 +233,8 @@ export default function Auth() {
 
   return (
     <div>
-      <div className="flex items-center gap-3">
+      {/* On small screens, Sign In is in the Navbar menu */}
+      <div className="hidden md:flex items-center gap-3">
         <button
           onClick={() => setIsOpen(true)}
           className="px-4 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-all text-sm font-medium shadow-sm hover:shadow-md"
