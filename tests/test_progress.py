@@ -252,3 +252,14 @@ def test_finishing_a_lesson(world):
     record = next(record for record in class_page(world)['records'] if (record['student_id'], record['activity_id']) == ('ben', 'slopes'))
     assert (record['status'], record['score'], record['active_seconds'], record['messages_sent']) == ('completed', 88, 480, 1)
     assert progress.moment(record['completed_at']) >= NOW
+
+
+def test_students_see_lessons_in_the_order_the_teacher_made_them():
+    def lesson(title, status, made):
+        return {'status': status, 'learning_activities': {'title': title, 'created_at': ago(days=made)}}
+
+    listed = student.in_lesson_order([
+        lesson('Third', 'assigned', 3), lesson('First', 'completed', 5), lesson('Fourth', 'in_progress', 2),
+        lesson('Second', 'assigned', 4), {'status': 'assigned', 'learning_activities': None},
+    ])
+    assert [(row['learning_activities'] or {}).get('title') for row in listed] == ['Fourth', None, 'Second', 'Third', 'First']

@@ -313,6 +313,15 @@ def sync_classroom_activities_for_student(supabase, student_id: str, classroom_i
         print(traceback.format_exc())
         return 0
 
+def in_lesson_order(activities: List[dict]) -> List[dict]:
+    """Lessons under way first, then the ones to do, then finished ones, each in the order the teacher made them."""
+    places = {'in_progress': 0, 'assigned': 1}
+    return sorted(activities, key=lambda activity: (
+        places.get(activity.get('status'), 2),
+        (activity.get('learning_activities') or {}).get('created_at') or '',
+    ))
+
+
 @router.get("/activities")
 async def get_student_activities(
     classroom_id: Optional[str] = None,
@@ -360,7 +369,7 @@ async def get_student_activities(
             
             # Build optimized query with filters
             query = supabase.table('student_activities').select(
-                'student_activity_id, activity_id, document_id, status, score, feedback, started_at, completed_at, total_questions, learning_activities(title, description, activity_type)'
+                'student_activity_id, activity_id, document_id, status, score, feedback, started_at, completed_at, total_questions, learning_activities(title, description, activity_type, created_at)'
             ).eq('student_id', user['id'])
             
             # Filter by activity_id if we have classroom activity IDs
@@ -372,7 +381,7 @@ async def get_student_activities(
                 if classroom_activity_ids:
                     # Use OR logic: fetch both sets and combine
                     doc_query = supabase.table('student_activities').select(
-                        'student_activity_id, activity_id, document_id, status, score, feedback, started_at, completed_at, total_questions, learning_activities(title, description, activity_type)'
+                        'student_activity_id, activity_id, document_id, status, score, feedback, started_at, completed_at, total_questions, learning_activities(title, description, activity_type, created_at)'
                     ).eq('student_id', user['id']).in_('document_id', doc_ids[:100])
                     
                     if status:
@@ -412,7 +421,7 @@ async def get_student_activities(
         else:
             # No classroom filter - get all activities for student
             query = supabase.table('student_activities').select(
-                'student_activity_id, activity_id, document_id, status, score, feedback, started_at, completed_at, total_questions, learning_activities(title, description, activity_type)'
+                'student_activity_id, activity_id, document_id, status, score, feedback, started_at, completed_at, total_questions, learning_activities(title, description, activity_type, created_at)'
             ).eq('student_id', user['id'])
             
             if status:
@@ -421,13 +430,7 @@ async def get_student_activities(
             result = query.execute()
             activities = result.data if result.data else []
         
-        # Sort activities: in_progress/completed first, then by started_at or completed_at
-        activities.sort(key=lambda x: (
-            0 if x.get('status') in ['in_progress', 'completed'] else 1,
-            x.get('started_at') or x.get('completed_at') or '',
-        ), reverse=True)
-        
-        return {"activities": activities}
+        return {"activities": in_lesson_order(activities)}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
