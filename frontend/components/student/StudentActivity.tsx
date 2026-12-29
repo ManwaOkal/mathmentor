@@ -88,6 +88,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
   const [assessmentFeedback, setAssessmentFeedback] = useState<string | null>(null)
   const [isCompleting, setIsCompleting] = useState(false)
   const [lessonPlan, setLessonPlan] = useState<LessonPlan | null>(null)
+  const chatRef = useRef<HTMLElement>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
@@ -309,12 +310,16 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
   }, [messages, sending, loading, scrollToBottom])
 
   useEffect(() => {
+    const chat = chatRef.current
+    const atEnd = !!chat && chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40
     if (inputRef.current) {
       inputRef.current.style.height = 'auto'
       const height = inputRef.current.scrollHeight
       inputRef.current.style.height = `${Math.min(height, 240)}px`
       inputRef.current.style.overflowY = height > 240 ? 'auto' : 'hidden'
     }
+    // A taller message box shouldn't cover the last message
+    if (chat && atEnd) chat.scrollTop = chat.scrollHeight
   }, [input])
 
   // Auto-save periodically, when the page is hidden, and when leaving. The messages come from
@@ -650,8 +655,9 @@ You've shown excellent mathematical thinking throughout this activity. Keep up t
       />
 
       {/* Chat Container */}
-      <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-gradient-to-b from-white to-slate-50/50 scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent">
-        <div className="mx-auto min-w-0 max-w-6xl space-y-4 px-3 py-6 sm:space-y-5 sm:px-4 sm:py-8 md:px-6 md:py-10 lg:px-8">
+      <main ref={chatRef} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-gradient-to-b from-white to-slate-50/50 scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent">
+        <div className="mx-auto flex min-h-full min-w-0 max-w-4xl flex-col px-3 sm:px-4 md:px-6">
+          <div className="min-w-0 flex-1 space-y-4 py-6 sm:space-y-5 sm:py-8">
             {messages.map((message, index) => {
               const isUser = message.role === 'user'
               const showAvatar = index === 0 || messages[index - 1]?.role !== message.role
@@ -741,56 +747,48 @@ You've shown excellent mathematical thinking throughout this activity. Keep up t
                 </div>
               </div>
             )}
-            
-            {/* The message box comes right after the conversation and moves down as it grows */}
-            {!completed && (
-              <form onSubmit={handleSubmit} className="flex items-center gap-2 pt-1 sm:gap-3 sm:px-11 md:px-12">
-                <div className="flex-1 relative">
-                  <div className="absolute inset-0 bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl blur-sm opacity-50"></div>
-                  <div className="relative bg-white border-2 border-slate-200 rounded-xl px-4 sm:px-5 py-3 sm:py-3.5 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20 transition-all duration-200 shadow-sm">
-                    <textarea
-                      ref={inputRef}
-                      rows={1}
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        // Enter sends, and Shift+Enter starts a new line
-                        if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
-                        e.preventDefault()
-                        e.currentTarget.form?.requestSubmit()
-                      }}
-                      placeholder={
-                        currentPhase === 'teach' ? "Ask a question..." :
-                        currentPhase === 'practice' ? "Share your thinking..." :
-                        currentPhase === 'evaluate' ? "Show what you've learned..." :
-                        "Type your message..."
-                      }
-                      className="block w-full resize-none overflow-hidden border-none bg-transparent text-sm leading-relaxed text-slate-900 placeholder-slate-400 outline-none sm:text-[15px]"
-                      aria-label="Your message"
-                    />
-                  </div>
-                </div>
+          </div>
+
+          {/* The message box floats at the bottom, and the conversation scrolls behind it */}
+          {!completed && (
+            <div className="pointer-events-none sticky bottom-0 z-20 bg-gradient-to-t from-[#fbfcfd] from-60% to-transparent pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-6 sm:pb-5">
+              <form
+                onSubmit={handleSubmit}
+                className="pointer-events-auto flex items-end gap-2 rounded-2xl border border-slate-300 bg-white py-2 pl-4 pr-2 shadow-lg shadow-slate-900/10 transition-colors duration-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20 sm:pl-5"
+              >
+                <textarea
+                  ref={inputRef}
+                  rows={1}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    // Enter sends, and Shift+Enter starts a new line
+                    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+                    e.preventDefault()
+                    e.currentTarget.form?.requestSubmit()
+                  }}
+                  placeholder={
+                    currentPhase === 'teach' ? "Ask a question..." :
+                    currentPhase === 'practice' ? "Share your thinking..." :
+                    currentPhase === 'evaluate' ? "Show what you've learned..." :
+                    "Type your message..."
+                  }
+                  className="block min-w-0 flex-1 resize-none overflow-hidden border-none bg-transparent py-2 text-base leading-6 text-slate-900 placeholder-slate-400 outline-none"
+                  aria-label="Your message"
+                />
                 <button
                   type="submit"
                   disabled={!input.trim() || sending}
-                  className="px-5 sm:px-6 py-3 sm:py-3.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed transition-all duration-200 text-sm sm:text-base font-semibold flex-shrink-0 shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40 disabled:shadow-none flex items-center justify-center gap-2 min-w-[56px] sm:min-w-[80px]"
+                  aria-label={sending ? 'Sending' : 'Send'}
+                  className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white transition-colors duration-200 hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300"
                 >
-                  {sending ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span className="hidden sm:inline">Sending...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send className="w-4 h-4" />
-                      <span className="hidden sm:inline">Send</span>
-                    </>
-                  )}
+                  {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 </button>
               </form>
-            )}
+            </div>
+          )}
 
-            <div ref={messagesEndRef} />
+          <div ref={messagesEndRef} />
         </div>
       </main>
 

@@ -4,7 +4,7 @@ import { useId, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
-import AccountForm, { AccountMode, MIN_PASSWORD, inputClass, submitClass } from '@/components/AccountForm'
+import AccountForm, { AccountMode, MIN_PASSWORD, PASSWORDS_DIFFER, inputClass, submitClass } from '@/components/AccountForm'
 import { useAuth } from '@/lib/auth/useAuth'
 import { authMessage } from '@/lib/auth/messages'
 import { emailLink } from '@/lib/supabase'
@@ -26,7 +26,7 @@ export default function ResetPasswordPage() {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (password.length < MIN_PASSWORD) return setError(`Please use at least ${MIN_PASSWORD} characters.`)
-    if (password !== again) return setError("The two passwords don't match.")
+    if (password !== again) return setError(PASSWORDS_DIFFER)
     setError('')
     setBusy(true)
     const { error: problem } = await updatePassword(password)
@@ -61,7 +61,7 @@ export default function ResetPasswordPage() {
                   <p className="mt-1.5 text-xs text-slate-500">Use at least {MIN_PASSWORD} characters</p>
                 </div>
                 <div>
-                  <label htmlFor={`${id}-again`} className="block text-sm font-medium text-slate-700 mb-2">Type It Again</label>
+                  <label htmlFor={`${id}-again`} className="block text-sm font-medium text-slate-700 mb-2">Confirm New Password</label>
                   <input id={`${id}-again`} type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} required className={inputClass} />
                 </div>
                 <button type="submit" disabled={busy} className={submitClass}>{busy ? 'Please wait...' : 'Save New Password'}</button>

@@ -165,8 +165,9 @@ export default function LessonPlayer<View>({ lesson, onHome, onResults }: Lesson
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div
             ref={chatRef}
-            className="scrollbar-hide min-h-0 flex-1 space-y-2.5 overflow-y-auto px-2.5 py-2.5 text-[13px] leading-[1.5] sm:space-y-3.5 sm:px-4 sm:py-3.5 sm:text-[13px]"
+            className="scrollbar-hide flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 text-[13px] leading-[1.5] sm:px-4"
           >
+            <div className="flex-1 space-y-2.5 pt-2.5 sm:space-y-3.5 sm:pt-3.5">
             {lines.slice(0, state.shown).map((message, index) =>
               message.from === 'student' ? (
                 <StudentMessage key={`${run}-${index}`} text={message.text} />
@@ -237,8 +238,10 @@ export default function LessonPlayer<View>({ lesson, onHome, onResults }: Lesson
               </div>
             )}
 
-            {/* The student's message box comes after the last message and moves down with the conversation */}
-            <div className="flex items-center gap-2 pt-0.5">
+            </div>
+
+            {/* The student's message box floats at the bottom, and the conversation scrolls behind it */}
+            <div className="sticky bottom-0 z-10 flex items-center gap-2 bg-gradient-to-t from-white from-70% to-transparent pb-2.5 pt-4 sm:pb-3">
               {done ? (
                 <div className="mx-auto flex items-center gap-1 text-[13px] font-medium sm:gap-2 sm:text-xs sm:leading-[22px]">
                   <button

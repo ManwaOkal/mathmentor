@@ -14,6 +14,7 @@ export const ACCOUNT_TITLES: Record<AccountMode, { title: string; subtitle: stri
 }
 
 export const MIN_PASSWORD = 8
+export const PASSWORDS_DIFFER = "The two passwords don't match."
 const BUTTONS: Record<AccountMode, string> = { signin: 'Sign In', signup: 'Create Account', forgot: 'Send Reset Link' }
 
 export const inputClass =
@@ -41,6 +42,7 @@ export default function AccountForm({ mode, onModeChange, onSignedIn, notice, fo
   const [name, setName] = useState(initialName ?? '')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [again, setAgain] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(notice ?? '')
   const [unconfirmed, setUnconfirmed] = useState(false)
@@ -57,6 +59,7 @@ export default function AccountForm({ mode, onModeChange, onSignedIn, notice, fo
   const switchTo = (next: AccountMode) => {
     setError('')
     setPassword('')
+    setAgain('')
     setUnconfirmed(false)
     setSent(null)
     onModeChange(next)
@@ -99,6 +102,7 @@ export default function AccountForm({ mode, onModeChange, onSignedIn, notice, fo
 
     if (!name.trim()) return setError('Please enter your name.')
     if (password.length < MIN_PASSWORD) return setError(`Please use at least ${MIN_PASSWORD} characters for your password.`)
+    if (password !== again) return setError(PASSWORDS_DIFFER)
     let needsEmail = false
     const worked = await run(async () => {
       const result = await signUp(email.trim(), password, name.trim(), returnTo)
@@ -151,8 +155,6 @@ export default function AccountForm({ mode, onModeChange, onSignedIn, notice, fo
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
-      {alert}
-
       {mode === 'signup' && (
         <div>
           <label htmlFor={`${id}-name`} className="block text-sm font-medium text-slate-700 mb-2">Full Name</label>
@@ -187,6 +189,25 @@ export default function AccountForm({ mode, onModeChange, onSignedIn, notice, fo
         </div>
       )}
 
+      {mode === 'signup' && (
+        <div>
+          <label htmlFor={`${id}-again`} className="block text-sm font-medium text-slate-700 mb-2">Confirm Password</label>
+          <input
+            id={`${id}-again`}
+            type="password"
+            autoComplete="new-password"
+            value={again}
+            onChange={(e) => setAgain(e.target.value)}
+            required
+            className={inputClass}
+            placeholder="••••••••"
+          />
+        </div>
+      )}
+
+      {/* Beside the button, so it's on screen on a phone too */}
+      {alert}
+
       <button type="submit" disabled={busy} className={submitClass}>
         {busy ? 'Please wait...' : BUTTONS[mode]}
       </button>
@@ -201,6 +222,12 @@ export default function AccountForm({ mode, onModeChange, onSignedIn, notice, fo
           <p>
             {mode === 'signup' ? 'Already have an account? ' : 'Remembered it? '}
             <button type="button" onClick={() => switchTo('signin')} className={linkClass}>Sign in</button>
+          </p>
+        )}
+        {mode === 'signup' && (
+          <p>
+            Forgot your password?{' '}
+            <button type="button" onClick={() => switchTo('forgot')} className={linkClass}>Reset it</button>
           </p>
         )}
         {mode !== 'forgot' && !forSchool && (
