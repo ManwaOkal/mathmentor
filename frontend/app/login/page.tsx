@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth/useAuth'
 import { UserRole } from '@/lib/auth/types'
 import Navbar from '@/components/Navbar'
 import AccountForm, { ACCOUNT_TITLES, AccountMode } from '@/components/AccountForm'
+import { linkNotice } from '@/lib/auth/messages'
 import { emailLink } from '@/lib/supabase'
 import { BookOpen, ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
@@ -88,7 +89,7 @@ function LoginContent() {
             <AccountForm
               mode={mode}
               onModeChange={setMode}
-              notice={emailLink.error ? 'This link has expired or was already used. Try signing in, and we can send you a new one.' : undefined}
+              notice={linkNotice(emailLink.error)}
             />
           </div>
         </div>

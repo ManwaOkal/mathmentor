@@ -50,6 +50,8 @@ Dashboard → Authentication → Emails → Templates.
 
 - `reset_password.html` is "Reset password", with the subject "Reset your MathMentor password". Its link opens
   `/reset-password` on our own site, because spam filters distrust links that lead somewhere other than the sender.
+- `confirm_sign_up.html` is "Confirm sign up", with the subject "Confirm your email for MathMentor". Its link opens the
+  page the person signed up from, which has to be in Authentication → URL Configuration → Redirect URLs.
 
 ## Local Development
 

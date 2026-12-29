@@ -1,28 +1,35 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { submitClass } from '@/components/AccountForm'
+import AccountForm, { ACCOUNT_TITLES, AccountMode, submitClass } from '@/components/AccountForm'
 import SchoolCard, { Problem, SchoolLoading } from '@/components/school/SchoolCard'
 import SchoolDashboard from '@/components/school/SchoolDashboard'
+import { linkNotice } from '@/lib/auth/messages'
 import { useAuth } from '@/lib/auth/useAuth'
 import { UserRole } from '@/lib/auth/types'
 import { useMySchool } from '@/lib/school'
+import { emailLink } from '@/lib/supabase'
 
 const linkButton = `${submitClass} flex items-center justify-center`
 
-/** Look after the school you run, or see who runs the one you teach at. */
+function SchoolSignIn() {
+  const [mode, setMode] = useState<AccountMode>('signin')
+  const { title, subtitle } = mode === 'signin' ? { title: 'School Sign In', subtitle: 'For school administrators and teachers' } : ACCOUNT_TITLES[mode]
+  return (
+    <SchoolCard title={title} subtitle={subtitle}>
+      <AccountForm mode={mode} onModeChange={setMode} notice={linkNotice(emailLink.error)} inviteOnly returnTo="/school" />
+    </SchoolCard>
+  )
+}
+
+/** Sign in to your school, then look after it if you run it, or see who does if you teach there. */
 export default function SchoolPage() {
-  const router = useRouter()
   const { user, profile, loading } = useAuth()
   const { mine, error, reload } = useMySchool()
 
-  useEffect(() => {
-    if (!loading && !user) router.replace('/login')
-  }, [loading, user, router])
-
-  if (loading || !user || (!mine && !error)) return <SchoolLoading />
+  if (!loading && !user) return <SchoolSignIn />
+  if (loading || (!mine && !error)) return <SchoolLoading />
 
   if (!mine) {
     return (

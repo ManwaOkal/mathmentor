@@ -9,7 +9,7 @@ import { useAuth } from '@/lib/auth/useAuth'
 import { useAccountMenu } from '@/lib/auth/useAccountMenu'
 
 // These pages have their own way to sign in, and no sign-in window for the menu to open
-const OWN_SIGN_IN = ['/login', '/reset-password', '/school/join']
+const OWN_SIGN_IN = ['/login', '/reset-password', '/school', '/school/join']
 
 interface NavbarProps {
   leftContent?: ReactNode
@@ -36,6 +36,12 @@ export default function Navbar({
   // The app's own pages have a way home in place of the site's links
   const hasMenu = showMenu && (!leftContent || accountMenu.length > 0)
   const showSignIn = !user && !loading && !OWN_SIGN_IN.includes(pathname)
+  const siteLinks = [
+    { href: '/teachers', label: 'For Teachers' },
+    { href: '/students', label: 'For Students' },
+    // Once signed in, it's in the account menu
+    ...(!user && !loading ? [{ href: '/school', label: 'School Sign In' }] : []),
+  ]
 
   return (
     <nav className={`sticky top-0 z-50 bg-white/90 backdrop-blur-2xl border-b border-slate-200/60 shadow-xl shadow-slate-900/10 overflow-hidden flex flex-col ${className}`}>
@@ -71,38 +77,25 @@ export default function Navbar({
               
               {/* Desktop Navigation */}
               <div className="hidden md:flex items-center gap-2">
-                <Link 
-                  href="/teachers" 
-                  className={`relative text-sm font-medium px-4 py-2 rounded-lg transition-all duration-300 group ${
-                    pathname === '/teachers'
-                      ? 'text-slate-900 bg-gradient-to-br from-slate-100 to-slate-50 font-semibold shadow-md shadow-slate-200/50'
-                      : 'text-slate-700 hover:text-slate-900 hover:bg-gradient-to-br hover:from-slate-50 hover:to-white'
-                  }`}
-                >
-                  {pathname === '/teachers' && (
-                    <span className="absolute inset-0 rounded-lg bg-gradient-to-r from-blue-500/20 via-purple-500/20 to-pink-500/20 opacity-50 blur-sm"></span>
-                  )}
-                  <span className="relative">For Teachers</span>
-                  {pathname !== '/teachers' && (
-                    <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-gradient-to-r from-blue-500 to-purple-500 transition-all duration-300 group-hover:w-full"></span>
-                  )}
-                </Link>
-                <Link 
-                  href="/students" 
-                  className={`relative text-sm font-medium px-4 py-2 rounded-lg transition-all duration-300 group ${
-                    pathname === '/students'
-                      ? 'text-slate-900 bg-gradient-to-br from-slate-100 to-slate-50 font-semibold shadow-md shadow-slate-200/50'
-                      : 'text-slate-700 hover:text-slate-900 hover:bg-gradient-to-br hover:from-slate-50 hover:to-white'
-                  }`}
-                >
-                  {pathname === '/students' && (
-                    <span className="absolute inset-0 rounded-lg bg-gradient-to-r from-blue-500/20 via-purple-500/20 to-pink-500/20 opacity-50 blur-sm"></span>
-                  )}
-                  <span className="relative">For Students</span>
-                  {pathname !== '/students' && (
-                    <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-gradient-to-r from-blue-500 to-purple-500 transition-all duration-300 group-hover:w-full"></span>
-                  )}
-                </Link>
+                {siteLinks.map(({ href, label }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    className={`relative whitespace-nowrap text-sm font-medium px-3 lg:px-4 py-2 rounded-lg transition-all duration-300 group ${
+                      pathname === href
+                        ? 'text-slate-900 bg-gradient-to-br from-slate-100 to-slate-50 font-semibold shadow-md shadow-slate-200/50'
+                        : 'text-slate-700 hover:text-slate-900 hover:bg-gradient-to-br hover:from-slate-50 hover:to-white'
+                    }`}
+                  >
+                    {pathname === href && (
+                      <span className="absolute inset-0 rounded-lg bg-gradient-to-r from-blue-500/20 via-purple-500/20 to-pink-500/20 opacity-50 blur-sm"></span>
+                    )}
+                    <span className="relative">{label}</span>
+                    {pathname !== href && (
+                      <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-gradient-to-r from-blue-500 to-purple-500 transition-all duration-300 group-hover:w-full"></span>
+                    )}
+                  </Link>
+                ))}
               </div>
               
             </>
@@ -140,32 +133,20 @@ export default function Navbar({
       {mobileMenuOpen && hasMenu && (
         <div className="md:hidden border-t border-slate-200/60 bg-white/95 backdrop-blur-xl">
           <div className="px-4 py-3 space-y-2">
-            {!leftContent && (
-              <>
-                <Link
-                  href="/teachers"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center px-3 py-2 rounded-lg transition-all duration-200 ${
-                    pathname === '/teachers'
-                      ? 'text-slate-900 bg-slate-100 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                  }`}
-                >
-                  <span className="text-sm font-medium">For Teachers</span>
-                </Link>
-                <Link
-                  href="/students"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center px-3 py-2 rounded-lg transition-all duration-200 ${
-                    pathname === '/students'
-                      ? 'text-slate-900 bg-slate-100 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                  }`}
-                >
-                  <span className="text-sm font-medium">For Students</span>
-                </Link>
-              </>
-            )}
+            {!leftContent && siteLinks.map(({ href, label }) => (
+              <Link
+                key={href}
+                href={href}
+                onClick={() => setMobileMenuOpen(false)}
+                className={`flex items-center px-3 py-2 rounded-lg transition-all duration-200 ${
+                  pathname === href
+                    ? 'text-slate-900 bg-slate-100 font-semibold'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`}
+              >
+                <span className="text-sm font-medium">{label}</span>
+              </Link>
+            ))}
             {showSignIn && (
               <button
                 onClick={() => {

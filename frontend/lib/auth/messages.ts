@@ -14,6 +14,13 @@ const MESSAGES: Record<string, string> = {
   session_not_found: 'This link has expired. Please ask for a new one.'
 }
 
+/** What to tell someone whose link from an email didn't work, given the error's code. */
+export function linkNotice(code: string | null): string | undefined {
+  if (!code) return undefined
+  if (code === 'otp_expired') return 'This link has expired or was already used. Try signing in, and we can send you a new one.'
+  return "We couldn't open that link just now. Please check your connection, then open it again from your email."
+}
+
 export function authMessage(error: unknown): string {
   const { code, message } = (error ?? {}) as { code?: string; message?: string }
   if (code && MESSAGES[code]) return MESSAGES[code]

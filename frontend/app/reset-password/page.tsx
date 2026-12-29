@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
@@ -25,15 +25,6 @@ export default function ResetPasswordPage() {
   const [opened, setOpened] = useState(!emailLink.token)
   const [expired, setExpired] = useState(!!emailLink.error)
   const canChange = emailLink.type === 'recovery' && !expired && (emailLink.token || user)
-
-  // Opening a newer link in the same tab only changes the part after the #, so the page has to be loaded again
-  useEffect(() => {
-    const onNewLink = () => {
-      if (window.location.hash.includes('token_hash=')) window.location.reload()
-    }
-    window.addEventListener('hashchange', onNewLink)
-    return () => window.removeEventListener('hashchange', onNewLink)
-  }, [])
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()

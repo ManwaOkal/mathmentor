@@ -1,0 +1,8 @@
+<h2>Confirm your email</h2>
+
+<p>Hello,</p>
+<p>Thank you for creating a MathMentor account with {{ .Email }}. To finish, open this link:</p>
+<p><a href="{{ .RedirectTo }}#token_hash={{ .TokenHash }}&amp;type=email">Confirm my email</a></p>
+<p>The link works once and lasts one hour. If you did not create this account, you can ignore this email.</p>
+<p>MathMentor, the AI math tutor for classrooms<br>
+<a href="{{ .SiteURL }}">www.mathmentor.academy</a></p>

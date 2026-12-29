@@ -6,8 +6,10 @@ import Link from 'next/link'
 import AccountForm, { AccountMode, submitClass } from '@/components/AccountForm'
 import SchoolCard, { AccountNote, Problem, SchoolLoading } from '@/components/school/SchoolCard'
 import { api } from '@/lib/api'
+import { linkNotice } from '@/lib/auth/messages'
 import { useAuth } from '@/lib/auth/useAuth'
 import { OpenedInvite, requestMessage, useMySchool } from '@/lib/school'
+import { emailLink } from '@/lib/supabase'
 
 /** Where a school's invite link leads. */
 function JoinSchool() {
@@ -15,10 +17,12 @@ function JoinSchool() {
   const code = useSearchParams().get('code') ?? ''
   const { user, loading, refreshAccount } = useAuth()
   const { mine, error: mineError, reload } = useMySchool()
-  const [mode, setMode] = useState<AccountMode>('signup')
+  const [chosenMode, setMode] = useState<AccountMode>()
   const [invite, setInvite] = useState<OpenedInvite | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // Someone whose confirmation link didn't work already has an account
+  const mode = chosenMode ?? (emailLink.error ? 'signin' : 'signup')
   const toRun = invite?.role === 'admin'
   // Someone who already teaches there can be given a link to run it
   const promotes = toRun && !!mine?.school && mine.role === 'teacher' && mine.school.school_id === invite.school_id
@@ -90,6 +94,7 @@ function JoinSchool() {
         <AccountForm
           mode={mode}
           onModeChange={setMode}
+          notice={linkNotice(emailLink.error)}
           forSchool
           returnTo={`/school/join?code=${encodeURIComponent(code)}`}
           initialName={invite.name}

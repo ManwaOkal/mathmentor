@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useState } from 'react'
+import Link from 'next/link'
 import { MailCheck } from 'lucide-react'
 import { useAuth } from '@/lib/auth/useAuth'
 import { authMessage } from '@/lib/auth/messages'
@@ -30,13 +31,15 @@ interface AccountFormProps {
   notice?: string
   /** For people opening an invite link from a school */
   forSchool?: boolean
+  /** For the school sign-in page, where new people need an invite link */
+  inviteOnly?: boolean
   /** Where the link in a confirmation email leads */
   returnTo?: string
   initialName?: string
 }
 
 /** Sign in, create an account, or ask for a password reset. */
-export default function AccountForm({ mode, onModeChange, onSignedIn, notice, forSchool, returnTo, initialName }: AccountFormProps) {
+export default function AccountForm({ mode, onModeChange, onSignedIn, notice, forSchool, inviteOnly, returnTo, initialName }: AccountFormProps) {
   const { signIn, signUp, sendPasswordReset, resendConfirmation } = useAuth()
   const id = useId()
   const [name, setName] = useState(initialName ?? '')
@@ -213,7 +216,9 @@ export default function AccountForm({ mode, onModeChange, onSignedIn, notice, fo
       </button>
 
       <div className="text-sm text-slate-600 text-center space-y-1">
-        {mode === 'signin' ? (
+        {mode === 'signin' && inviteOnly ? (
+          <p>New here? Open the invite link you were sent.</p>
+        ) : mode === 'signin' ? (
           <p>
             {forSchool ? 'New to MathMentor?' : 'New student?'}{' '}
             <button type="button" onClick={() => switchTo('signup')} className={linkClass}>Create an account</button>
@@ -230,8 +235,13 @@ export default function AccountForm({ mode, onModeChange, onSignedIn, notice, fo
             <button type="button" onClick={() => switchTo('forgot')} className={linkClass}>Reset it</button>
           </p>
         )}
-        {mode !== 'forgot' && !forSchool && (
-          <p>Teacher? Open the invite link from your school.</p>
+        {mode !== 'forgot' && !forSchool && !inviteOnly && (
+          <p>New teacher? Open the invite link from your school.</p>
+        )}
+        {mode === 'signin' && !forSchool && !inviteOnly && (
+          <p>
+            Run a school? <Link href="/school" className={linkClass}>School sign in</Link>
+          </p>
         )}
       </div>
     </form>

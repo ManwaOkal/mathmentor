@@ -1,8 +1,8 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
-import { User, Session, AuthError } from '@supabase/supabase-js'
-import { supabase } from '../supabase'
+import { User, Session, AuthError, AuthApiError } from '@supabase/supabase-js'
+import { emailLink, supabase } from '../supabase'
 import { UserProfile, UserRole } from './types'
 import { getUserProfile } from './auth'
 
@@ -22,6 +22,26 @@ interface AuthContextType {
   updateProfile: (updates: Partial<UserProfile>) => Promise<{ error: Error | null }>
 }
 
+let confirmation: Promise<void> | undefined
+
+/** Finishes creating the account of someone who opened the link in their confirmation email. Each link works once. */
+function openConfirmLink() {
+  confirmation ??= (async () => {
+    if (emailLink.type !== 'email' || !emailLink.token) return
+    try {
+      const { error } = await supabase.auth.verifyOtp({ token_hash: emailLink.token, type: 'email' })
+      emailLink.error = error && (error.code ?? 'unknown')
+    } catch {
+      emailLink.error = 'unknown'
+    }
+    // The link is used up, so it shouldn't be tried again if they reload the page
+    if (!emailLink.error || emailLink.error === 'otp_expired') {
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+    }
+  })()
+  return confirmation
+}
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -29,6 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
+  const [confirming, setConfirming] = useState(true)
 
   // Load user profile from public.users table
   const loadUserProfile = async (userId: string) => {
@@ -181,6 +202,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  useEffect(() => {
+    openConfirmLink().then(() => setConfirming(false))
+
+    // Opening a newer link in the same tab only changes the part after the #, so the page has to be loaded again
+    const onNewLink = () => {
+      if (window.location.hash.includes('token_hash=')) window.location.reload()
+    }
+    window.addEventListener('hashchange', onNewLink)
+    return () => window.removeEventListener('hashchange', onNewLink)
+  }, [])
+
   // Every account starts as a student's. Joining a school makes it a teacher's (016_schools.sql).
   // The database makes their profile (009_auto_create_user_profile.sql).
   const signUp = async (email: string, password: string, name: string, returnTo = '/login') => {
@@ -192,6 +224,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         emailRedirectTo: `${window.location.origin}${returnTo}`
       }
     })
+    // If the email already has an account, Supabase sends nothing and doesn't call it an error
+    if (data.user && !data.user.identities?.length) {
+      return { error: new AuthApiError('User already registered', 422, 'user_already_exists'), needsEmail: false }
+    }
     // Without a session, they have to open the link in their email first
     return { error, needsEmail: !error && !data.session }
   }
@@ -359,7 +395,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         profile,
         session,
-        loading,
+        loading: loading || confirming,
         signUp,
         sendPasswordReset,
         resendConfirmation,
