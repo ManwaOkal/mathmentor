@@ -37,9 +37,9 @@ export default function Navbar({
   const hasMenu = showMenu && (!leftContent || accountMenu.length > 0)
   const showSignIn = !user && !loading && !OWN_SIGN_IN.includes(pathname)
   const siteLinks = [
-    { href: '/teachers', label: 'For Teachers' },
-    { href: '/students', label: 'For Students' },
-    { href: '/schools', label: 'For Schools' },
+    { href: '/teachers', label: 'Teachers' },
+    { href: '/students', label: 'Students' },
+    { href: '/schools', label: 'Schools' },
   ]
 
   return (
