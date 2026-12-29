@@ -7,7 +7,6 @@ from typing import List, Optional, Dict, Any
 import json
 import os
 import re
-from datetime import datetime
 from lib.supabase_client import get_supabase_client
 from lib.auth_helpers import get_user_role, is_student, UserRole
 from rag_engine.generator import ResponseGenerator
@@ -16,6 +15,7 @@ from rag_engine.document_prompts import format_document_specific_tutor_prompt
 from rag_engine.finetuned_prompts import format_activity_specific_finetuned_prompt
 from tutoring.lesson import clamp_step, draft_plan, lesson_instructions, read_plan, split_reply
 from tutoring.notes import notes_for_activity, notes_instructions, notes_text, searches_for
+from tutoring.progress import now, saved_progress
 from utils.latex_fixer import fix_latex_formatting
 
 router = APIRouter(prefix="/api/student", tags=["student"])
@@ -65,11 +65,13 @@ class AssessUnderstandingRequest(BaseModel):
 
 class SaveConversationRequest(BaseModel):
     conversation_history: List[Dict[str, str]]  # Full conversation history
+    active_seconds: Optional[float] = None  # Total time spent working on the lesson so far
 
 class CompleteConversationalActivityRequest(BaseModel):
     conversation_history: List[Dict[str, str]]  # Final conversation history
     score: Optional[float] = None  # Understanding score
     feedback: Optional[str] = None  # Assessment feedback
+    active_seconds: Optional[float] = None  # Total time spent working on the lesson
 
 # Helper function to get current student
 async def get_current_student(authorization: Optional[str] = Header(None)):
@@ -487,6 +489,12 @@ async def start_activity(
         existing_result = supabase.table('student_activities').select('*').eq('activity_id', activity_id).eq('student_id', user['id']).single().execute()
         
         if existing_result.data:
+            # Lessons are assigned ahead of time, so opening one is what starts it
+            if existing_result.data.get('status') == 'assigned':
+                supabase.table('student_activities').update({
+                    'status': 'in_progress',
+                    'started_at': now()
+                }).eq('student_activity_id', existing_result.data['student_activity_id']).eq('status', 'assigned').execute()
             return {"student_activity_id": existing_result.data['student_activity_id']}
         
         # Get activity details
@@ -1157,11 +1165,7 @@ async def save_conversation(
         
         # Save conversation to metadata
         supabase.table('student_activities').update({
-            'metadata': {
-                **student_activity_result.data.get('metadata', {}),
-                'conversation_history': request.conversation_history,
-                'last_updated': datetime.now().isoformat()
-            }
+            'metadata': saved_progress(student_activity_result.data.get('metadata'), request.conversation_history, request.active_seconds)
         }).eq('student_activity_id', student_activity_id).execute()
         
         return {"success": True, "message": "Conversation saved"}
@@ -1189,11 +1193,10 @@ async def complete_conversational_activity(
         # Prepare update data
         update_data = {
             'status': 'completed',
-            'completed_at': datetime.now().isoformat(),  # ISO format for Supabase timestamp
+            'completed_at': now(),
             'metadata': {
-                **student_activity_result.data.get('metadata', {}),
-                'conversation_history': request.conversation_history,
-                'completed_at': datetime.now().isoformat()
+                **saved_progress(student_activity_result.data.get('metadata'), request.conversation_history, request.active_seconds),
+                'completed_at': now()
             }
         }
         
@@ -1279,7 +1282,6 @@ Feedback:"""
                     update_data['feedback'] = f"Activity on {topic} completed. Focus on practicing problems and demonstrating mathematical work to improve your understanding."
         
         # Save final conversation and mark as completed
-        print(f"DEBUG: Updating student_activity with data: {update_data}")
         result = supabase.table('student_activities').update(update_data).eq('student_activity_id', student_activity_id).execute()
         
         # Verify the update worked

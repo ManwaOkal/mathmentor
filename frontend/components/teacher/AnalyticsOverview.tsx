@@ -25,7 +25,7 @@ export function AnalyticsOverview({ classroomId }: AnalyticsOverviewProps) {
     if (!session?.access_token || !classroomId) return
     
     try {
-      const data = await api.getClassroomAnalytics(classroomId, 'week', session.access_token)
+      const data = await api.getClassroomAnalytics(classroomId, session.access_token)
       if (data && data.metrics) {
         setStats({
           total_students: data.metrics.total_students || 0,

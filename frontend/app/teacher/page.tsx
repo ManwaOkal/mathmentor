@@ -162,7 +162,7 @@ function TeacherPageContent() {
       )}
 
       {activeSection === 'analytics' && (
-        <AnalyticsDashboard classroomId={activeClassroom.classroom_id} />
+        <AnalyticsDashboard key={activeClassroom.classroom_id} classroomId={activeClassroom.classroom_id} classroomName={activeClassroom.name} />
       )}
 
       {/* Activity Assignment Modal */}

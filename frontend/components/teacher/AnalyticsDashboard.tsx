@@ -1,10 +1,10 @@
 'use client'
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { Users, CheckCircle, Award, X, ChevronDown, Loader2, Eye, TrendingUp, Lightbulb, RefreshCw, Search, ArrowUp, ArrowDown, Minus, Filter, Sparkles, AlertCircle } from 'lucide-react'
-import { ClassroomAnalytics } from '@/lib/auth/types'
+import { Users, X, ChevronDown, Download, Loader2, Eye, TrendingUp, Search, ArrowUp, ArrowDown, Minus, Filter, AlertCircle } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth/useAuth'
+import { downloadProgress, formatTime, hasScore, statusLabel, type ClassProgress, type ProgressTotals } from '@/lib/progressReport'
 
 // Component for individual activity item with collapsible feedback
 function ActivityItem({ activity, idx }: { activity: any, idx: number }) {
@@ -29,7 +29,19 @@ function ActivityItem({ activity, idx }: { activity: any, idx: number }) {
               <span>•</span>
               <span className="capitalize">{activity.difficulty}</span>
               <span>•</span>
-              <span className="capitalize">{activity.status.replace('_', ' ')}</span>
+              <span>{statusLabel(activity.status)}</span>
+              {typeof activity.active_seconds === 'number' && (
+                <>
+                  <span>•</span>
+                  <span>{formatTime(activity.active_seconds)} active</span>
+                </>
+              )}
+              {typeof activity.messages_sent === 'number' && (
+                <>
+                  <span>•</span>
+                  <span>{activity.messages_sent} {activity.messages_sent === 1 ? 'message' : 'messages'} sent</span>
+                </>
+              )}
             </div>
           </div>
           {activity.score !== null && (
@@ -83,6 +95,9 @@ function ActivityItem({ activity, idx }: { activity: any, idx: number }) {
             
             {/* Additional Details - Subtle */}
             <div className="flex flex-wrap gap-3 text-xs text-slate-400 pt-1">
+              {activity.started_at && (
+                <span>Started {new Date(activity.started_at).toLocaleDateString()}</span>
+              )}
               {activity.completed_at && (
                 <span>Completed {new Date(activity.completed_at).toLocaleDateString()}</span>
               )}
@@ -102,15 +117,12 @@ function ActivityItem({ activity, idx }: { activity: any, idx: number }) {
                   ? 'text-blue-600' 
                   : 'text-slate-500'
               }`}>
-                {activity.status === 'in_progress' ? 'In Progress' : 'Assigned'}
+                {statusLabel(activity.status)}
               </span>
             </div>
             <div className="flex flex-wrap gap-3 text-xs text-slate-400">
               {activity.started_at && (
                 <span>Started {new Date(activity.started_at).toLocaleDateString()}</span>
-              )}
-              {!activity.started_at && activity.status === 'assigned' && (
-                <span className="italic">Not started yet</span>
               )}
             </div>
           </div>
@@ -121,21 +133,13 @@ function ActivityItem({ activity, idx }: { activity: any, idx: number }) {
 }
 
 // Module-level cache that persists across component unmounts/remounts
-const analyticsCache: Map<string, { data: any, timestamp: number }> = new Map()
+const analyticsCache: Map<string, { data: ClassProgress, timestamp: number }> = new Map()
 const studentDetailCache: Map<string, { data: any, timestamp: number }> = new Map()
 const CACHE_DURATION = 30000 // 30 seconds
 
 interface AnalyticsDashboardProps {
   classroomId: string
-}
-
-interface StudentPerformance {
-  student_id: string
-  name: string
-  total_activities: number
-  completed_activities: number
-  average_score: number
-  last_activity_date?: string
+  classroomName: string
 }
 
 interface StudentDetail {
@@ -152,6 +156,8 @@ interface StudentDetail {
     highest_score: number | null
     lowest_score: number | null
     completion_rate: number
+    active_seconds?: number | null
+    scored_activities?: number
   }
   activity_breakdown: Array<{
     activity_id: string
@@ -166,125 +172,46 @@ interface StudentDetail {
     correct_answers: number | null
     feedback: string | null
   }>
-  score_trend: string
-  recent_scores: number[]
 }
 
+/** How much of their work someone has finished, from 0 to 1 */
+const share = ({ completed_activities, total_activities }: ProgressTotals) =>
+  total_activities > 0 ? completed_activities / total_activities : 0
 
-export default function AnalyticsDashboard({ 
-  classroomId
-}: AnalyticsDashboardProps) {
+export default function AnalyticsDashboard({ classroomId, classroomName }: AnalyticsDashboardProps) {
   const { session } = useAuth()
-  const [analytics, setAnalytics] = useState<ClassroomAnalytics | null>(null)
-  const [studentPerformance, setStudentPerformance] = useState<StudentPerformance[]>([])
+  const [progress, setProgress] = useState<ClassProgress | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null)
   const [studentDetail, setStudentDetail] = useState<StudentDetail | null>(null)
   const [loadingStudentDetail, setLoadingStudentDetail] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [sortBy, setSortBy] = useState<'name' | 'score' | 'completion'>('score')
-  const [refreshing, setRefreshing] = useState(false)
+  const [sortBy, setSortBy] = useState<'name' | 'score' | 'completion' | 'time'>('score')
+  const analytics = progress?.metrics
+  const studentPerformance = useMemo(() => progress?.student_performance ?? [], [progress])
+  const lessons = progress?.lessons ?? []
 
-  const fetchAnalytics = useCallback(async (showRefreshing = false, forceRefresh = false) => {
+  const fetchAnalytics = useCallback(async () => {
     if (!session?.access_token) return
     
-    // Check cache first (unless forcing refresh)
-    if (!forceRefresh && !showRefreshing) {
-      const cached = analyticsCache.get(classroomId)
-      if (cached) {
-        const age = Date.now() - cached.timestamp
-        if (age < CACHE_DURATION) {
-          // Use cached data
-          const data = cached.data
-          setAnalytics({
-            analytics_id: data.analytics_id || '',
-            teacher_id: data.teacher_id || '',
-            classroom_id: classroomId,
-            date: data.date || new Date().toISOString(),
-            total_students: data.metrics?.total_students || 0,
-            active_students: data.metrics?.active_students || 0,
-            total_activities_assigned: data.metrics?.total_activities_assigned || 0,
-            completed_activities: data.metrics?.completed_activities || 0,
-            average_score: data.metrics?.average_score || 0,
-            struggling_concepts: data.struggling_concepts || [],
-            top_performers: data.top_performers || {},
-            insights: data.insights || '',
-            created_at: data.created_at || new Date().toISOString()
-          })
-          setStudentPerformance(data.student_performance || [])
-          setLoading(false)
-          return
-        }
-      }
-    }
-    
-    if (showRefreshing) {
-      setRefreshing(true)
-    } else {
-    setLoading(true)
+    const cached = analyticsCache.get(classroomId)
+    if (cached) {
+      setProgress(cached.data)
+      setLoading(false)
+      if (Date.now() - cached.timestamp < CACHE_DURATION) return
     }
     
     try {
-      const data = await api.getClassroomAnalytics(classroomId, 'week', session.access_token)
-      if (data) {
-        // Update cache
-        analyticsCache.set(classroomId, {
-          data: {
-            ...data,
-            analytics_id: data.analytics_id || '',
-            teacher_id: data.teacher_id || '',
-            classroom_id: classroomId,
-            date: data.date || new Date().toISOString(),
-            metrics: data.metrics || {},
-            student_performance: data.student_performance || []
-          },
-          timestamp: Date.now()
-        })
-        
-        // Map API response to analytics state
-        setAnalytics({
-          analytics_id: data.analytics_id || '',
-          teacher_id: data.teacher_id || '',
-          classroom_id: classroomId,
-          date: data.date || new Date().toISOString(),
-          total_students: data.metrics?.total_students || 0,
-          active_students: data.metrics?.active_students || 0,
-          total_activities_assigned: data.metrics?.total_activities_assigned || 0,
-          completed_activities: data.metrics?.completed_activities || 0,
-          average_score: data.metrics?.average_score || 0,
-          struggling_concepts: data.struggling_concepts || [],
-          top_performers: data.top_performers || {},
-          insights: data.insights || '',
-          created_at: data.created_at || new Date().toISOString()
-        })
-        setStudentPerformance(data.student_performance || [])
-      }
+      const data = await api.getClassroomAnalytics(classroomId, session.access_token)
+      analyticsCache.set(classroomId, { data, timestamp: Date.now() })
+      setProgress(data)
+      setLoadFailed(false)
     } catch (error) {
-      // Error occurred
-      // On error, try to use cached data if available
-      const cached = analyticsCache.get(classroomId)
-      if (cached) {
-        const data = cached.data
-        setAnalytics({
-          analytics_id: data.analytics_id || '',
-          teacher_id: data.teacher_id || '',
-          classroom_id: classroomId,
-          date: data.date || new Date().toISOString(),
-          total_students: data.metrics?.total_students || 0,
-          active_students: data.metrics?.active_students || 0,
-          total_activities_assigned: data.metrics?.total_activities_assigned || 0,
-          completed_activities: data.metrics?.completed_activities || 0,
-          average_score: data.metrics?.average_score || 0,
-          struggling_concepts: data.struggling_concepts || [],
-          top_performers: data.top_performers || {},
-          insights: data.insights || '',
-          created_at: data.created_at || new Date().toISOString()
-        })
-        setStudentPerformance(data.student_performance || [])
-      }
+      // Keep showing the last figures if there are any
+      setLoadFailed(!cached)
     } finally {
       setLoading(false)
-      setRefreshing(false)
     }
   }, [classroomId, session?.access_token])
 
@@ -347,84 +274,17 @@ export default function AnalyticsDashboard({
   }
 
   useEffect(() => {
-    if (!session?.access_token || !classroomId) return
-    
-    // Initial fetch - check cache first
-    const cached = analyticsCache.get(classroomId)
-    if (cached) {
-      const age = Date.now() - cached.timestamp
-      if (age < CACHE_DURATION) {
-        // Use cached data immediately
-        const data = cached.data
-        setAnalytics({
-          analytics_id: data.analytics_id || '',
-          teacher_id: data.teacher_id || '',
-          classroom_id: classroomId,
-          date: data.date || new Date().toISOString(),
-          total_students: data.metrics?.total_students || 0,
-          active_students: data.metrics?.active_students || 0,
-          total_activities_assigned: data.metrics?.total_activities_assigned || 0,
-          completed_activities: data.metrics?.completed_activities || 0,
-          average_score: data.metrics?.average_score || 0,
-          struggling_concepts: data.struggling_concepts || [],
-          top_performers: data.top_performers || {},
-          insights: data.insights || '',
-          created_at: data.created_at || new Date().toISOString()
-        })
-        setStudentPerformance(data.student_performance || [])
-        setLoading(false)
-        // Still fetch in background if cache is getting stale (more than 20 seconds old)
-        if (age > 20000) {
-          fetchAnalytics(false, false)
-        }
-      } else {
-        // Cache expired, fetch fresh data
-        fetchAnalytics()
-      }
-    } else {
-      // No cache, fetch fresh data
     fetchAnalytics()
+    
+    // Refresh every 5 minutes, and when the teacher comes back to the page
+    const refreshIfVisible = () => {
+      if (!document.hidden) fetchAnalytics()
     }
-    
-    // Only auto-refresh if the page is visible (not in background)
-    // Reduced frequency to 5 minutes to prevent excessive API calls
-    const handleVisibilityChange = () => {
-      if (!document.hidden) {
-        // Check cache before fetching
-        const cached = analyticsCache.get(classroomId)
-        if (cached) {
-          const age = Date.now() - cached.timestamp
-          if (age < CACHE_DURATION) {
-            // Cache still valid, don't fetch
-            return
-          }
-        }
-        fetchAnalytics()
-      }
-    }
-    
-    // Refresh every 5 minutes (300000ms) instead of 30 seconds to reduce server load
-    const interval = setInterval(() => {
-      if (!document.hidden) {
-        // Check cache before fetching
-        const cached = analyticsCache.get(classroomId)
-        if (cached) {
-          const age = Date.now() - cached.timestamp
-          if (age < CACHE_DURATION) {
-            // Cache still valid, don't fetch
-            return
-          }
-        }
-        fetchAnalytics()
-      }
-    }, 300000) // 5 minutes
-    
-    // Also refresh when page becomes visible (user returns to tab)
-    document.addEventListener('visibilitychange', handleVisibilityChange)
-    
+    const interval = setInterval(refreshIfVisible, 300000)
+    document.addEventListener('visibilitychange', refreshIfVisible)
     return () => {
       clearInterval(interval)
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      document.removeEventListener('visibilitychange', refreshIfVisible)
     }
   }, [fetchAnalytics])
 
@@ -441,9 +301,9 @@ export default function AnalyticsDashboard({
         case 'score':
           return b.average_score - a.average_score
         case 'completion':
-          const aRate = a.total_activities > 0 ? (a.completed_activities / a.total_activities) : 0
-          const bRate = b.total_activities > 0 ? (b.completed_activities / b.total_activities) : 0
-          return bRate - aRate
+          return share(b) - share(a)
+        case 'time':
+          return (b.active_seconds ?? -1) - (a.active_seconds ?? -1)
         default:
           return 0
       }
@@ -452,12 +312,21 @@ export default function AnalyticsDashboard({
     return filtered
   }, [studentPerformance, searchQuery, sortBy])
 
-  // Helper function to get completion color
-  const getCompletionColor = (percentage: number) => {
-    if (percentage >= 70) return { bg: 'bg-green-50', text: 'text-green-700', border: 'border-green-200', bar: 'bg-green-500' }
-    if (percentage >= 40) return { bg: 'bg-yellow-50', text: 'text-yellow-700', border: 'border-yellow-200', bar: 'bg-yellow-500' }
-    return { bg: 'bg-red-50', text: 'text-red-700', border: 'border-red-200', bar: 'bg-red-500' }
-  }
+  // The figures at the top are about the whole class, whatever is typed in the search box
+  const mostActive = [...studentPerformance]
+    .filter(student => student.completed_activities > 0 || student.active_seconds)
+    .sort((a, b) => b.completed_activities - a.completed_activities || (b.active_seconds ?? 0) - (a.active_seconds ?? 0))[0]
+  const needsAttention = [...studentPerformance]
+    .filter(student => student.total_activities > 0 && share(student) < 0.5)
+    .sort((a, b) => share(a) - share(b) || (a.last_activity_date ?? '').localeCompare(b.last_activity_date ?? ''))[0]
+  const attentionReason = needsAttention && (
+    (needsAttention.started_activities ?? needsAttention.completed_activities) === 0 ? 'not started'
+      : needsAttention.completed_activities === 0 ? 'nothing finished yet'
+        : share(needsAttention) < 0.3 ? 'low completion' : 'incomplete'
+  )
+  const finishedPercent = (analytics?.completed_activities ?? 0) / Math.max(analytics?.total_activities_assigned ?? 1, 1) * 100
+  const scoredStudents = studentPerformance.filter(hasScore).length
+  const showTime = studentPerformance.some(student => typeof student.active_seconds === 'number')
 
   // Helper function to get score color
   const getScoreColor = (score: number) => {
@@ -474,41 +343,6 @@ export default function AnalyticsDashboard({
     if (Math.abs(diff) < 2) return 'neutral'
     return diff > 0 ? 'up' : 'down'
   }
-
-  // Calculate completion percentage
-  const completionPercentage = analytics?.total_activities_assigned
-    ? ((analytics.completed_activities || 0) / analytics.total_activities_assigned * 100)
-    : 0
-  const completionColors = getCompletionColor(completionPercentage)
-
-  // Generate insights
-  const generateInsight = useMemo(() => {
-    if (!analytics) return null
-    
-    const totalStudents = analytics.total_students || 0
-    const completed = analytics.completed_activities || 0
-    const total = analytics.total_activities_assigned || 0
-    
-    if (total === 0) {
-      return "No activities assigned yet. Create your first activity to get started!"
-    }
-    
-    const completionPct = (completed / total) * 100
-    
-    if (completionPct < 40) {
-      return "Most students haven't started yet—sending a reminder may help boost engagement."
-    }
-    
-    if (completionPct >= 40 && completionPct < 70) {
-      return "Good progress! Consider checking in with students who haven't completed activities."
-    }
-    
-    if (completionPct >= 70) {
-      return "Excellent completion rate! Your students are actively engaging with the material."
-    }
-    
-    return null
-  }, [analytics])
 
   // Skeleton loader component
   const SkeletonLoader = () => (
@@ -543,41 +377,22 @@ export default function AnalyticsDashboard({
               <TrendingUp className="w-4 h-4 text-slate-400 flex-shrink-0" />
               <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Most Active</p>
             </div>
-            <p className="text-base sm:text-lg font-semibold text-slate-900 truncate" title={
-              [...filteredAndSortedStudents].sort((a, b) => b.completed_activities - a.completed_activities)[0]?.name
-            }>
-              {[...filteredAndSortedStudents].sort((a, b) => b.completed_activities - a.completed_activities)[0]?.name || '—'}
+            <p className="text-base sm:text-lg font-semibold text-slate-900 truncate" title={mostActive?.name}>
+              {mostActive?.name || '—'}
             </p>
           </div>
 
           {/* Needs Attention */}
           <div className="space-y-2 flex flex-col w-full sm:w-auto min-w-0 bg-white sm:bg-transparent rounded-lg sm:rounded-none p-4 sm:p-0 shadow-sm sm:shadow-none border border-slate-100 sm:border-0">
-            {(() => {
-              const needsAttention = [...filteredAndSortedStudents]
-                .filter(s => s.total_activities > 0 && (s.completed_activities / s.total_activities) < 0.5)
-              const student = needsAttention[0]
-              const reason = student ? 
-                (student.completed_activities === 0 ? 'not started' : 
-                 (student.completed_activities / student.total_activities) < 0.3 ? 'low completion' : 'incomplete') 
-                : null
-              return (
-                <>
-                  <div className="flex items-center gap-2 mb-1">
-                    <AlertCircle className="w-4 h-4 text-amber-500 flex-shrink-0" />
-                    <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-                      Needs Attention
-                    </p>
-                  </div>
-                  <p className="text-base sm:text-lg font-semibold text-slate-900 truncate" title={student?.name}>
-                    {student?.name || '—'}
-                  </p>
-                  {reason && (
-                    <p className="text-xs text-amber-600 font-medium">{reason}</p>
-                  )}
-                </>
-              )
-            })()}
-        </div>
+            <div className="flex items-center gap-2 mb-1">
+              <AlertCircle className="w-4 h-4 text-amber-500 flex-shrink-0" />
+              <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Needs Attention</p>
+            </div>
+            <p className="text-base sm:text-lg font-semibold text-slate-900 truncate" title={needsAttention?.name}>
+              {needsAttention?.name || '—'}
+            </p>
+            {attentionReason && <p className="text-xs text-amber-700 font-medium">{attentionReason}</p>}
+          </div>
 
           {/* Class Average */}
           <div className="space-y-2 flex flex-col w-full sm:w-auto min-w-0 bg-white sm:bg-transparent rounded-lg sm:rounded-none p-4 sm:p-0 shadow-sm sm:shadow-none border border-slate-100 sm:border-0">
@@ -586,10 +401,10 @@ export default function AnalyticsDashboard({
               <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Class Average</p>
             </div>
             <p className="text-2xl sm:text-3xl font-light text-slate-900">
-              {analytics?.average_score ? `${analytics.average_score.toFixed(1)}%` : '—'}
+              {scoredStudents > 0 ? `${(analytics?.average_score ?? 0).toFixed(1)}%` : '—'}
             </p>
             <p className="text-xs text-slate-500">
-              {filteredAndSortedStudents.filter(s => s.average_score > 0).length} {filteredAndSortedStudents.filter(s => s.average_score > 0).length === 1 ? 'student' : 'students'} scored
+              {scoredStudents} {scoredStudents === 1 ? 'student' : 'students'} scored
             </p>
           </div>
 
@@ -610,22 +425,19 @@ export default function AnalyticsDashboard({
                     className="text-slate-100"
                   />
                   {/* Progress circle */}
-                  <circle
-                    cx="50%"
-                    cy="50%"
-                    r="42%"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="8"
-                    strokeLinecap="round"
-                    className={`transition-all duration-700 ease-out ${
-                      ((analytics.completed_activities || 0) / Math.max(analytics.total_activities_assigned || 1, 1) * 100) >= 70 ? 'text-green-500' :
-                      ((analytics.completed_activities || 0) / Math.max(analytics.total_activities_assigned || 1, 1) * 100) >= 40 ? 'text-yellow-500' :
-                      'text-red-500'
-                    }`}
-                    strokeDasharray={`${2 * Math.PI * 42}`}
-                    strokeDashoffset={`${2 * Math.PI * 42 * (1 - ((analytics.completed_activities || 0) / Math.max(analytics.total_activities_assigned || 1, 1)))}`}
-                  />
+                  {finishedPercent > 0 && (
+                    <circle
+                      cx="50%"
+                      cy="50%"
+                      r="42%"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="8"
+                      pathLength={100}
+                      strokeDasharray={`${finishedPercent} 100`}
+                      className={finishedPercent >= 70 ? 'text-green-500' : finishedPercent >= 40 ? 'text-yellow-500' : 'text-red-500'}
+                    />
+                  )}
                 </svg>
                 {/* Center text */}
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -644,19 +456,25 @@ export default function AnalyticsDashboard({
       <div className="pt-4">
         <div className="mb-6 sm:mb-8">
           {/* Header */}
-          <div className="flex items-center justify-between mb-4 sm:mb-0">
-            <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:gap-3">
               <h3 className="text-base sm:text-lg font-medium text-slate-900">Student Performance</h3>
               {studentPerformance.length > 0 && (
-                <span className="text-xs text-slate-500 hidden sm:inline">
+                <span className="text-xs text-slate-500">
                   {filteredAndSortedStudents.length} {filteredAndSortedStudents.length === 1 ? 'student' : 'students'}
                 </span>
               )}
             </div>
-            {studentPerformance.length > 0 && (
-              <span className="text-xs text-slate-500 sm:hidden">
-                {filteredAndSortedStudents.length} {filteredAndSortedStudents.length === 1 ? 'student' : 'students'}
-              </span>
+            {progress?.records && studentPerformance.length > 0 && (
+              <button
+                type="button"
+                onClick={() => downloadProgress(progress, classroomName)}
+                title="Every student in every lesson, as a spreadsheet file (CSV)"
+                className="inline-flex flex-shrink-0 items-center gap-2 min-h-[44px] sm:min-h-0 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
+              >
+                <Download className="w-4 h-4" aria-hidden="true" />
+                Download CSV
+              </button>
             )}
           </div>
           
@@ -681,11 +499,12 @@ export default function AnalyticsDashboard({
                 <div className="relative flex-1 sm:flex-none">
                   <select
                     value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value as 'name' | 'score' | 'completion')}
+                    onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
                     className="appearance-none bg-white border border-slate-300 rounded-lg px-3 sm:px-4 py-2 pr-8 sm:pr-10 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 cursor-pointer hover:border-slate-400 transition-colors w-full"
                   >
                     <option value="score">Sort by Score</option>
                     <option value="completion">Sort by Completion</option>
+                    {showTime && <option value="time">Sort by Time</option>}
                     <option value="name">Sort by Name</option>
                   </select>
                   <Filter className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 pointer-events-none" />
@@ -701,7 +520,7 @@ export default function AnalyticsDashboard({
                     <option value="">View All</option>
                 {studentPerformance.map((student) => (
                   <option key={student.student_id} value={student.student_id}>
-                    {student.name} ({student.average_score.toFixed(1)}%)
+                    {student.name}{hasScore(student) ? ` (${student.average_score.toFixed(1)}%)` : ''}
                   </option>
                 ))}
               </select>
@@ -742,7 +561,7 @@ export default function AnalyticsDashboard({
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 mb-8">
                   <div className="space-y-2">
                     <p className="text-xs text-slate-500 uppercase tracking-wider">Average Score</p>
-                    {studentDetail.summary.average_score > 0 ? (
+                    {studentDetail.summary.highest_score !== null ? (
                       <div className="space-y-2">
                         <p className="text-2xl font-light text-slate-700">
                           {studentDetail.summary.average_score.toFixed(1)}%
@@ -755,7 +574,7 @@ export default function AnalyticsDashboard({
                         </div>
                       </div>
                     ) : (
-                      <p className="text-sm text-slate-400 italic">Not started</p>
+                      <p className="text-sm text-slate-500 italic">No scores yet</p>
                     )}
                   </div>
                   <div className="space-y-2">
@@ -777,9 +596,9 @@ export default function AnalyticsDashboard({
                     )}
                   </div>
                   <div className="space-y-2">
-                    <p className="text-xs text-slate-500 uppercase tracking-wider">Completion Rate</p>
+                    <p className="text-xs text-slate-500 uppercase tracking-wider">Active Time</p>
                     <p className="text-2xl font-light text-slate-700">
-                      {studentDetail.summary.completion_rate.toFixed(1)}%
+                      {formatTime(studentDetail.summary.active_seconds)}
                     </p>
                   </div>
                   <div className="space-y-2">
@@ -850,11 +669,14 @@ export default function AnalyticsDashboard({
                         <span className="text-[10px] font-normal text-slate-500 normal-case mt-0.5">Accuracy</span>
                       </div>
                     </th>
-                    {filteredAndSortedStudents.some(s => s.last_activity_date) && (
-                      <th className="px-4 sm:px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider hidden md:table-cell">
+                    {showTime && (
+                      <th className="px-4 sm:px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider hidden sm:table-cell">
+                        Active Time
+                      </th>
+                    )}
+                    <th className="px-4 sm:px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider hidden md:table-cell">
                       Last Activity
                     </th>
-                    )}
                     <th className="px-4 sm:px-6 py-4 text-right text-xs font-semibold text-slate-700 uppercase tracking-wider">
                       Actions
                     </th>
@@ -865,8 +687,7 @@ export default function AnalyticsDashboard({
                     const completionRate = student.total_activities > 0 
                       ? (student.completed_activities / student.total_activities * 100) 
                       : 0
-                    const scoreColors = student.average_score > 0 ? getScoreColor(student.average_score) : null
-                    const hasActivity = student.last_activity_date !== null && student.last_activity_date !== undefined
+                    const scoreColors = hasScore(student) ? getScoreColor(student.average_score) : null
                     
                     return (
                     <tr 
@@ -877,7 +698,7 @@ export default function AnalyticsDashboard({
                       onClick={() => handleStudentSelect(student.student_id)}
                     >
                         <td className="px-4 sm:px-6 py-5">
-                          <div className="font-medium text-slate-900 text-sm sm:text-base mb-1 group-hover:text-slate-700 transition-colors">
+                          <div className="font-medium text-slate-900 text-sm sm:text-base mb-1 [overflow-wrap:anywhere] group-hover:text-slate-700 transition-colors">
                             {student.name}
                           </div>
                           {student.total_activities > 0 ? (
@@ -898,6 +719,9 @@ export default function AnalyticsDashboard({
                                   style={{ width: `${Math.min((student.completed_activities / student.total_activities * 100), 100)}%` }}
                                 />
                               </div>
+                              {typeof student.active_seconds === 'number' && (
+                                <div className="text-xs text-slate-500">{formatTime(student.active_seconds)} active</div>
+                              )}
                         </div>
                           ) : (
                             <div className="text-xs text-slate-400 italic sm:hidden mt-1">No activities assigned</div>
@@ -929,7 +753,7 @@ export default function AnalyticsDashboard({
                           )}
                       </td>
                         <td className="px-4 sm:px-6 py-5 text-right">
-                          {student.average_score > 0 ? (
+                          {hasScore(student) ? (
                             <div className="flex items-center justify-end gap-2 group relative">
                               <span className={`text-sm font-semibold ${scoreColors?.text || 'text-slate-900'}`}>
                           {student.average_score.toFixed(1)}%
@@ -946,20 +770,19 @@ export default function AnalyticsDashboard({
                               </div>
                             </div>
                           ) : (
-                            <span className="text-xs text-slate-400 italic">Not started</span>
+                            <span className="text-xs text-slate-500 italic">{student.started_activities ? 'In progress' : 'Not started'}</span>
                           )}
                       </td>
-                        {hasActivity && (
-                          <td className="px-4 sm:px-6 py-5 text-sm text-slate-600 hidden md:table-cell">
-                        {student.last_activity_date
-                              ? new Date(student.last_activity_date).toLocaleDateString('en-US', { 
-                                  month: 'short', 
-                                  day: 'numeric',
-                                  year: 'numeric'
-                                })
-                              : null}
-                      </td>
+                        {showTime && (
+                          <td className="px-4 sm:px-6 py-5 text-sm text-slate-600 whitespace-nowrap hidden sm:table-cell">
+                            {formatTime(student.active_seconds)}
+                          </td>
                         )}
+                        <td className="px-4 sm:px-6 py-5 text-sm text-slate-600 whitespace-nowrap hidden md:table-cell">
+                          {student.last_activity_date
+                            ? new Date(student.last_activity_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+                            : '—'}
+                        </td>
                         <td className="px-4 sm:px-6 py-5 text-right">
                         <button
                           onClick={(e) => {
@@ -985,13 +808,49 @@ export default function AnalyticsDashboard({
             <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-gradient-to-br from-slate-100 to-slate-50 flex items-center justify-center">
               <Users className="w-10 h-10 text-slate-300" />
             </div>
-            <p className="text-sm text-slate-600 font-light mb-1">No student data yet</p>
-            <p className="text-xs text-slate-400">Performance metrics will appear as students engage with activities</p>
+            <p className="text-sm text-slate-600 mb-1">{loadFailed ? "We couldn't load this class" : 'No students yet'}</p>
+            <p className="text-xs text-slate-500">
+              {loadFailed ? 'Please try again in a moment.' : 'Progress appears here once students join with your class code'}
+            </p>
+            {loadFailed && (
+              <button type="button" onClick={fetchAnalytics} className="mt-4 text-sm font-medium text-slate-900 underline">Try again</button>
+            )}
           </div>
         ) : null}
       </div>
+
+      {/* Lessons */}
+      {lessons.length > 0 && (
+        <div>
+          <h3 className="text-base sm:text-lg font-medium text-slate-900 mb-4">Lessons</h3>
+          <div className="bg-white border border-slate-200/60 rounded-2xl shadow-[0_1px_3px_0_rgba(0,0,0,0.08)] overflow-hidden">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                  <th className="px-4 sm:px-6 py-4 text-left">Lesson</th>
+                  <th className="px-2 sm:px-6 py-4 text-right hidden sm:table-cell">Started</th>
+                  <th className="px-2 sm:px-6 py-4 text-right">Finished</th>
+                  <th className="px-2 sm:px-6 py-4 text-right hidden md:table-cell">Average Time</th>
+                  <th className="px-4 sm:px-6 py-4 text-right">Average Score</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-sm text-slate-600">
+                {lessons.map((lesson) => (
+                  <tr key={lesson.activity_id}>
+                    <td className="px-4 sm:px-6 py-4 font-medium text-slate-900 [overflow-wrap:anywhere]">{lesson.title}</td>
+                    <td className="px-2 sm:px-6 py-4 text-right whitespace-nowrap hidden sm:table-cell">{lesson.started_activities} of {lesson.total_activities}</td>
+                    <td className="px-2 sm:px-6 py-4 text-right whitespace-nowrap">{lesson.completed_activities} of {lesson.total_activities}</td>
+                    <td className="px-2 sm:px-6 py-4 text-right whitespace-nowrap hidden md:table-cell">{formatTime(lesson.average_active_seconds)}</td>
+                    <td className="px-4 sm:px-6 py-4 text-right whitespace-nowrap font-semibold text-slate-900">
+                      {hasScore(lesson) ? `${lesson.average_score.toFixed(1)}%` : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
-
-

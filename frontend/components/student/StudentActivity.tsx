@@ -8,7 +8,9 @@ import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth/useAuth'
 import type { LessonExtras, LessonPlan } from '@/lib/lesson'
+import { formatTime } from '@/lib/progressReport'
 import { revealTime } from '@/lib/rehypeRevealWords'
+import { useActiveTime } from '@/lib/useActiveTime'
 import Navbar from '../Navbar'
 import Exponents from './Exponents'
 import FunctionGraph from './FunctionGraph'
@@ -82,13 +84,14 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
   const [completed, setCompleted] = useState(false)
   const [showChatHistory, setShowChatHistory] = useState(view === 'chat')
   const [currentPhase, setCurrentPhase] = useState<LearningPhase>('introduction')
-  const [timeSpent, setTimeSpent] = useState(0)
   const [understandingScore, setUnderstandingScore] = useState<number | null>(null)
   const [assessmentFeedback, setAssessmentFeedback] = useState<string | null>(null)
   const [isCompleting, setIsCompleting] = useState(false)
   const [lessonPlan, setLessonPlan] = useState<LessonPlan | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+
+  const { activeSeconds, resumeFrom } = useActiveTime(activityId, Boolean(activity) && !completed)
 
   // Memoize session token to avoid repeated retrieval
   const sessionToken = useMemo(() => session?.access_token || null, [session?.access_token])
@@ -164,6 +167,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
         } as StudentActivityType)
         
         setActivityTitle(data.activity.title || 'Math Activity')
+        resumeFrom(data.student_activity.metadata?.active_seconds)
         
         if (data.student_activity.status === 'completed') {
           setCompleted(true)
@@ -272,7 +276,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
     } finally {
       setLoading(false)
     }
-  }, [activityId, sessionToken])
+  }, [activityId, sessionToken, resumeFrom])
 
   // Loaded on its own, because drafting a plan for an older activity takes a moment.
   // The lesson works without it.
@@ -294,9 +298,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
       loadActivity()
     }
     
-    const timer = setInterval(() => setTimeSpent(prev => prev + 1), 60000) // Every minute
     return () => {
-      clearInterval(timer)
       if (loadActivityRef.current === activityId) {
         loadActivityRef.current = null
       }
@@ -327,7 +329,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
 
     const save = () => {
       if (latestMessages.current.length > 0) {
-        api.saveConversation(studentActivityId, toSavedHistory(latestMessages.current), sessionToken).catch(() => {})
+        api.saveConversation(studentActivityId, toSavedHistory(latestMessages.current), sessionToken, activeSeconds()).catch(() => {})
       }
     }
     const saveWhenHidden = () => {
@@ -341,7 +343,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
       document.removeEventListener('visibilitychange', saveWhenHidden)
       save()
     }
-  }, [studentActivityId, completed, sessionToken])
+  }, [studentActivityId, completed, sessionToken, activeSeconds])
 
   const generateWelcomeMessage = () => {
     return `Hi! My name is MathMentor, your math tutor. I'm here to help you master mathematical concepts through conversation. Let's begin!`
@@ -401,7 +403,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
 
       // Save conversation including the AI response
       try {
-        await api.saveConversation(activity!.student_activity_id, toSavedHistory([...messagesSoFar, aiMessage]), sessionToken || undefined)
+        await api.saveConversation(activity!.student_activity_id, toSavedHistory([...messagesSoFar, aiMessage]), sessionToken || undefined, activeSeconds())
       } catch (error) {
         // Error occurred
       }
@@ -475,7 +477,8 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
         conversationHistory, 
         sessionToken || undefined,
         finalScore,
-        finalFeedback
+        finalFeedback,
+        activeSeconds()
       )
       
       // Reload activity to get updated status from server
@@ -858,7 +861,7 @@ You've shown excellent mathematical thinking throughout this activity. Keep up t
               <div className="grid grid-cols-3 gap-6 pt-4 border-t border-slate-200">
                 <div>
                   <div className="text-xs text-slate-500 mb-2 font-medium uppercase tracking-wide">Time Spent</div>
-                  <div className="text-xl font-semibold text-slate-900">{timeSpent} min</div>
+                  <div className="text-xl font-semibold text-slate-900">{formatTime(activeSeconds() || null)}</div>
                 </div>
                 <div>
                   <div className="text-xs text-slate-500 mb-2 font-medium uppercase tracking-wide">Messages</div>

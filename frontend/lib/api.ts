@@ -2,6 +2,7 @@
  * API client for MathMentor backend with caching and performance optimizations
  */
 
+import type { ClassProgress } from './progressReport'
 import type { LessonExtras, LessonPlan } from './lesson'
 
 const DEFAULT_LOCAL_API_URL = 'http://localhost:8000'
@@ -487,13 +488,13 @@ class ApiClient {
     return this.request<{ documents: any[] }>(`/api/teacher/documents/classroom/${classroomId}`, {}, !skipCache)
   }
 
-  async getClassroomAnalytics(classroomId: string, timeRange: string = 'week', sessionToken?: string): Promise<any> {
+  async getClassroomAnalytics(classroomId: string, sessionToken?: string): Promise<ClassProgress> {
     const token = sessionToken || await this.getAuthToken()
     if (!token) {
       throw new Error('No authentication token available. Please log in again.')
     }
     
-    const url = `${this.baseUrl}/api/teacher/analytics/${classroomId}?time_range=${timeRange}`
+    const url = `${this.baseUrl}/api/teacher/analytics/${classroomId}`
     const response = await fetch(url, {
       method: 'GET',
       headers: {
@@ -1361,7 +1362,8 @@ class ApiClient {
   async saveConversation(
     studentActivityId: string,
     conversationHistory: Array<{ role: string; content: string; extras?: string }>,
-    sessionToken?: string
+    sessionToken?: string,
+    activeSeconds?: number
   ): Promise<any> {
     const token = sessionToken || await this.getAuthToken()
     if (!token) {
@@ -1376,7 +1378,8 @@ class ApiClient {
         'Authorization': `Bearer ${token}`
       },
       body: JSON.stringify({
-        conversation_history: conversationHistory
+        conversation_history: conversationHistory,
+        active_seconds: activeSeconds
       })
     })
 
@@ -1393,7 +1396,8 @@ class ApiClient {
     conversationHistory: Array<{ role: string; content: string }>,
     sessionToken?: string,
     score?: number,
-    feedback?: string
+    feedback?: string,
+    activeSeconds?: number
   ): Promise<any> {
     const token = sessionToken || await this.getAuthToken()
     if (!token) {
@@ -1410,7 +1414,8 @@ class ApiClient {
       body: JSON.stringify({
         conversation_history: conversationHistory,
         score: score,
-        feedback: feedback
+        feedback: feedback,
+        active_seconds: activeSeconds
       })
     })
 
