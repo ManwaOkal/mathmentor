@@ -7,6 +7,10 @@ if (!supabaseUrl || !supabaseAnonKey) {
 
 }
 
+// Links in our emails lead back here with a result after the #. Read it before the client below clears it.
+const linkParams = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.hash.slice(1))
+export const emailLink = { type: linkParams.get('type'), error: linkParams.get('error_code') }
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     autoRefreshToken: true,

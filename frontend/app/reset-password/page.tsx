@@ -1,0 +1,81 @@
+'use client'
+
+import { useId, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import Navbar from '@/components/Navbar'
+import AccountForm, { AccountMode, MIN_PASSWORD, inputClass, submitClass } from '@/components/AccountForm'
+import { useAuth } from '@/lib/auth/useAuth'
+import { authMessage } from '@/lib/auth/messages'
+import { emailLink } from '@/lib/supabase'
+import { UserRole } from '@/lib/auth/types'
+
+/** Where the link in a password reset email leads. The link itself signs the person in. */
+export default function ResetPasswordPage() {
+  const router = useRouter()
+  const id = useId()
+  const { user, profile, loading, updatePassword } = useAuth()
+  const [mode, setMode] = useState<AccountMode>('forgot')
+  const [password, setPassword] = useState('')
+  const [again, setAgain] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const canChange = emailLink.type === 'recovery' && user
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (password.length < MIN_PASSWORD) return setError(`Please use at least ${MIN_PASSWORD} characters.`)
+    if (password !== again) return setError("The two passwords don't match.")
+    setError('')
+    setBusy(true)
+    const { error: problem } = await updatePassword(password)
+    if (problem) {
+      setError(authMessage(problem))
+      setBusy(false)
+      return
+    }
+    router.push(profile?.role === UserRole.TEACHER || profile?.role === UserRole.ADMIN ? '/teacher' : '/student')
+  }
+
+  return (
+    <div className="min-h-screen bg-white">
+      <Navbar rightContent={<Link href="/login" className="text-sm font-medium text-slate-700 hover:text-slate-900">Sign In</Link>} />
+      <div className="flex items-center justify-center min-h-[calc(100vh-56px)] px-4 py-12">
+        <div className="w-full max-w-md">
+          <h1 className="text-3xl font-bold text-slate-900 mb-6 text-center">
+            {canChange || loading ? 'Choose a New Password' : 'Reset Your Password'}
+          </h1>
+          <div className="bg-white border border-slate-200 rounded-xl shadow-lg p-6 sm:p-8">
+            {loading ? (
+              <p className="text-slate-600 text-center">Loading...</p>
+            ) : canChange ? (
+              <form onSubmit={handleSubmit} className="space-y-5">
+                {error && (
+                  <div role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">{error}</div>
+                )}
+                <p className="text-sm text-slate-600 break-words">For {user.email}</p>
+                <div>
+                  <label htmlFor={`${id}-new`} className="block text-sm font-medium text-slate-700 mb-2">New Password</label>
+                  <input id={`${id}-new`} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required className={inputClass} />
+                  <p className="mt-1.5 text-xs text-slate-500">Use at least {MIN_PASSWORD} characters</p>
+                </div>
+                <div>
+                  <label htmlFor={`${id}-again`} className="block text-sm font-medium text-slate-700 mb-2">Type It Again</label>
+                  <input id={`${id}-again`} type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} required className={inputClass} />
+                </div>
+                <button type="submit" disabled={busy} className={submitClass}>{busy ? 'Please wait...' : 'Save New Password'}</button>
+              </form>
+            ) : (
+              <AccountForm
+                mode={mode}
+                onModeChange={(next) => (next === 'forgot' ? setMode(next) : router.push('/login'))}
+                notice={emailLink.error ? 'This link has expired or was already used. Enter your email to get a new one.' : undefined}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

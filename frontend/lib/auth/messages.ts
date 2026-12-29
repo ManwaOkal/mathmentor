@@ -1,0 +1,21 @@
+/** Plain-words versions of the errors people can meet while signing in or signing up. */
+const MESSAGES: Record<string, string> = {
+  invalid_credentials: "That email and password don't match. Please try again.",
+  email_not_confirmed: 'Please confirm your email first, using the link we sent you.',
+  user_already_exists: "There's already an account with this email. Try signing in instead.",
+  email_exists: "There's already an account with this email. Try signing in instead.",
+  email_address_invalid: "That email address doesn't look right. Please check it.",
+  same_password: 'Please choose a password you have not used here before.',
+  signup_disabled: "New accounts can't be created right now. Please contact us.",
+  email_address_not_authorized: "We couldn't send the email. Please contact us and we'll help.",
+  over_email_send_rate_limit: "We couldn't send the email just now. Please try again later, or contact us.",
+  over_request_rate_limit: 'Too many tries. Please wait a few minutes and try again.',
+  session_not_found: 'This link has expired. Please ask for a new one.'
+}
+
+export function authMessage(error: unknown): string {
+  const { code, message } = (error ?? {}) as { code?: string; message?: string }
+  if (code && MESSAGES[code]) return MESSAGES[code]
+  if (message === 'Failed to fetch') return "We couldn't reach MathMentor. Please check your connection and try again."
+  return message || 'Something went wrong. Please try again.'
+}

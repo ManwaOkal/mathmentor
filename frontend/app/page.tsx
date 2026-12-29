@@ -202,12 +202,14 @@ function HomeContent() {
                   Sign In
                   <ArrowRight className="w-5 h-5" />
                 </button>
-                <a
-                  href="mailto:careyokal@gmail.com?subject=MathMentor%20account%20request"
+                <button
+                  onClick={() => {
+                    window.dispatchEvent(new CustomEvent('openAuth', { detail: { mode: 'signup' } }))
+                  }}
                   className="px-8 py-4 bg-transparent text-[#1f1f1f] hover:bg-[#f5f5f5] transition-all font-semibold text-center text-base flex items-center justify-center rounded-lg"
                 >
-                  Request Access
-                </a>
+                  Create Student Account
+                </button>
               </div>
             </div>
 

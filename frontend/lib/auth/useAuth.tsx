@@ -11,7 +11,10 @@ interface AuthContextType {
   profile: UserProfile | null
   session: Session | null
   loading: boolean
-  signUp: (email: string, password: string, role: UserRole, name?: string) => Promise<{ error: AuthError | null }>
+  signUp: (email: string, password: string, name: string) => Promise<{ error: AuthError | null; needsEmail: boolean }>
+  sendPasswordReset: (email: string) => Promise<{ error: AuthError | null }>
+  resendConfirmation: (email: string) => Promise<{ error: AuthError | null }>
+  updatePassword: (password: string) => Promise<{ error: AuthError | null }>
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>
   signOut: () => Promise<void>
   updateProfile: (updates: Partial<UserProfile>) => Promise<{ error: Error | null }>
@@ -70,6 +73,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  // The database normally makes the row in public.users. This is a fallback, so problems are ignored.
+  // It waits for a moment because Supabase must not be called from inside its own sign-in events:
+  // each would wait for the other, and the page would hang.
+  const ensureProfileRow = (user: User) => {
+    setTimeout(async () => {
+      try {
+        if (!(await loadUserProfile(user.id))) {
+          await createUserProfile(user.id, user.email!, getUserProfile(user)?.role ?? UserRole.STUDENT, user.user_metadata?.name)
+        }
+      } catch {
+        // The profile shown on the page comes from the sign-in itself
+      }
+    }, 0)
+  }
+
   // Update user metadata with role
   const updateUserMetadata = async (userId: string, metadata: Record<string, any>) => {
     try {
@@ -122,32 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setLoading(false) // Set loading false immediately - don't wait for DB
           }
           
-          // Then try to load/create profile in background (non-blocking, doesn't affect loading state)
-          setTimeout(() => {
-            if (!mounted) return
-            loadUserProfile(session.user.id)
-              .then((profileData) => {
-                if (!mounted) return
-                if (profileData) {
-                  // Update with database profile if available
-                  setProfile(getUserProfile(session.user))
-                } else {
-                  // Profile doesn't exist, try to create it (silently)
-                  const role = profileFromMetadata?.role || UserRole.STUDENT
-                  createUserProfile(
-                    session.user.id,
-                    session.user.email!,
-                    role,
-                    session.user.user_metadata?.name
-                  ).catch((error) => {
-                    // Silently fail - profile already set from metadata
-                  })
-                }
-              })
-              .catch((error) => {
-                // Silently fail - profile already set from metadata
-              })
-          }, 100) // Small delay to not block UI
+          ensureProfileRow(session.user)
         } else {
           setProfile(null)
           if (mounted) {
@@ -169,68 +162,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Listen for auth changes
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return
       
       setSession(session)
       setUser(session?.user ?? null)
-      
-      if (session?.user) {
-        // Always set profile from user metadata first (fast)
-        const profileFromMetadata = getUserProfile(session.user)
-        if (mounted) {
-          setProfile(profileFromMetadata)
-        }
-        
-        // Then try to load/create profile in background (non-blocking)
-        try {
-          const profileData = await loadUserProfile(session.user.id)
-          if (profileData && mounted) {
-            // Update with database profile if available
-            setProfile(getUserProfile(session.user))
-          } else if (mounted) {
-            // Profile doesn't exist, try to create it (but don't block)
-            // This is a fallback in case the database trigger didn't work
-            const role = profileFromMetadata?.role || UserRole.STUDENT
-            createUserProfile(
-              session.user.id,
-              session.user.email!,
-              role,
-              session.user.user_metadata?.name
-            ).then(() => {
-              // Reload profile after creation
-              if (mounted) {
-                loadUserProfile(session.user.id).then((newProfile) => {
-                  if (newProfile && mounted) {
-                    setProfile(getUserProfile(session.user))
-                  }
-                }).catch(() => {
-                  // Ignore errors
-                })
-              }
-            }).catch((error: any) => {
-              // Handle errors gracefully
-              // Handle errors gracefully
-              if (error?.code === '42501') {
-                // Profile creation blocked by RLS. Trigger should have created it.
-              } else if (error?.code === '23505') {
-                // Profile already exists (race condition)
-              }
-              // Profile already set from metadata, so this is fine
-            })
-          }
-        } catch (error) {
-          // Error occurred:', error)
-          // Profile already set from metadata, so continue
-        }
-      } else {
-        setProfile(null)
-      }
-      
-      // Always set loading to false after auth state change
-      if (mounted) {
-        setLoading(false)
-      }
+      setProfile(session?.user ? getUserProfile(session.user) : null)
+      setLoading(false)
+      if (session?.user) ensureProfileRow(session.user)
     })
 
     return () => {
@@ -240,43 +179,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const signUp = async (
-    email: string,
-    password: string,
-    role: UserRole = UserRole.STUDENT,
-    name?: string
-  ): Promise<{ error: AuthError | null }> => {
-    try {
-      // Sign up with Supabase Auth
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            role: role,
-            name: name || email.split('@')[0],
-          },
-          emailRedirectTo: typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined,
-        },
-      })
-
-      if (error) {
-        // Error occurred
-        return { error }
+  // Only students can create their own accounts. The database makes their profile (009_auto_create_user_profile.sql).
+  const signUp = async (email: string, password: string, name: string) => {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { role: UserRole.STUDENT, name },
+        emailRedirectTo: `${window.location.origin}/login`
       }
-
-      // Profile creation is handled automatically by database trigger (009_auto_create_user_profile.sql)
-      // No need to create it manually here - this prevents RLS issues and hanging
-      if (data.user) {
-
-      }
-
-      return { error: null }
-    } catch (error: any) {
-      // Error occurred
-      return { error: error as AuthError }
-    }
+    })
+    // Without a session, they have to open the link in their email first
+    return { error, needsEmail: !error && !data.session }
   }
+
+  const sendPasswordReset = (email: string) =>
+    supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` })
+
+  const resendConfirmation = (email: string) =>
+    supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: `${window.location.origin}/login` } })
+
+  const updatePassword = (password: string) => supabase.auth.updateUser({ password })
 
   const signIn = async (
     email: string,
@@ -429,6 +352,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         session,
         loading,
         signUp,
+        sendPasswordReset,
+        resendConfirmation,
+        updatePassword,
         signIn,
         signOut,
         updateProfile,

@@ -6,9 +6,10 @@ import { useRouter } from 'next/navigation'
 import { LogIn, LogOut, User, ChevronDown } from 'lucide-react'
 import { useAuth } from '../lib/auth/useAuth'
 import { UserRole } from '../lib/auth/types'
+import AccountForm, { ACCOUNT_TITLES, AccountMode } from './AccountForm'
 
 export default function Auth() {
-  const { user, profile, signIn, signOut, loading } = useAuth()
+  const { user, profile, signOut, loading } = useAuth()
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
 
@@ -26,8 +27,8 @@ export default function Auth() {
 
   // Listen for custom event to open auth modal
   useEffect(() => {
-    // Self sign-up is disabled: the modal always opens in sign-in mode
-    const handleOpenAuth = () => {
+    const handleOpenAuth = (event: Event) => {
+      setMode((event as CustomEvent<{ mode?: AccountMode } | null>).detail?.mode ?? 'signin')
       setIsOpen(true)
       setJustLoggedIn(false) // Reset flag when opening modal
     }
@@ -37,51 +38,21 @@ export default function Auth() {
       window.removeEventListener('openAuth' as any, handleOpenAuth as EventListener)
     }
   }, [])
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [authLoading, setAuthLoading] = useState(false)
+  const [mode, setMode] = useState<AccountMode>('signin')
   const [logoutLoading, setLogoutLoading] = useState(false)
-  const [error, setError] = useState('')
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const [justLoggedIn, setJustLoggedIn] = useState(false)
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, right: 0 })
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError('')
-    setAuthLoading(true)
-
-    try {
-      const { error: signInError } = await signIn(email, password)
-      if (signInError) {
-        setError(signInError.message || 'Failed to sign in')
-        return
-      }
-      // Success - mark that we just logged in
-      setJustLoggedIn(true)
-      setIsOpen(false)
-      setEmail('')
-      setPassword('')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred')
-    } finally {
-      setAuthLoading(false)
-    }
-  }
-
   const handleLogout = async () => {
     if (logoutLoading) return // Prevent double-clicks
     
     try {
       setLogoutLoading(true)
-      setError('')
       setDropdownOpen(false)
-      // Clear form state
       setIsOpen(false)
-      setEmail('')
-      setPassword('')
       // Sign out
       await signOut()
       // Small delay to ensure state is cleared
@@ -89,8 +60,6 @@ export default function Auth() {
       // Redirect to homepage with a parameter to prevent auto-login
       window.location.href = '/?logged_out=true'
     } catch (err) {
-      // Error occurred
-      setError(err instanceof Error ? err.message : 'Failed to sign out')
       // Even if there's an error, try to redirect and clear storage
       if (typeof window !== 'undefined') {
         const keysToRemove: string[] = []
@@ -236,7 +205,10 @@ export default function Auth() {
       {/* On small screens, Sign In is in the Navbar menu */}
       <div className="hidden md:flex items-center gap-3">
         <button
-          onClick={() => setIsOpen(true)}
+          onClick={() => {
+            setMode('signin')
+            setIsOpen(true)
+          }}
           className="px-4 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-all text-sm font-medium shadow-sm hover:shadow-md"
         >
           Sign In
@@ -258,15 +230,12 @@ export default function Auth() {
             >
             <div className="flex justify-between items-center mb-5 sm:mb-6">
               <h2 className="text-xl sm:text-2xl font-bold text-slate-900">
-                Welcome Back
+                {ACCOUNT_TITLES[mode].title}
               </h2>
               <button
                 onClick={() => {
                   setIsOpen(false)
                   setJustLoggedIn(false) // Reset flag when closing modal manually
-                  setError('')
-                  setEmail('')
-                  setPassword('')
                 }}
                 className="text-slate-400 hover:text-slate-600 transition-colors text-xl sm:text-2xl leading-none w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full hover:bg-slate-100"
                 aria-label="Close"
@@ -275,67 +244,14 @@ export default function Auth() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
-              {error && (
-                <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                  {error}
-                </div>
-              )}
-
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">
-                  Email
-                </label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="w-full px-4 py-2.5 sm:py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 transition-all"
-                  placeholder="you@example.com"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">
-                  Password
-                </label>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  className="w-full px-4 py-2.5 sm:py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 transition-all"
-                  placeholder="••••••••"
-                />
-              </div>
-
-              <p className="text-xs sm:text-sm text-slate-600 pt-1">
-                Don&apos;t have an account? New accounts are created by the MathMentor team.{' '}
-                <a
-                  href="mailto:careyokal@gmail.com?subject=MathMentor%20account%20request"
-                  className="font-medium text-slate-900 underline hover:text-slate-700"
-                >
-                  Contact us
-                </a>{' '}
-                to request access.
-              </p>
-
-              <button
-                type="submit"
-                disabled={authLoading}
-                className="w-full bg-slate-900 text-white py-3 sm:py-3.5 px-4 rounded-lg hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm sm:text-base font-medium shadow-sm hover:shadow-md min-h-[44px] flex items-center justify-center"
-              >
-                {authLoading ? (
-                  <span className="flex items-center gap-2">
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    <span>Loading...</span>
-                  </span>
-                ) : (
-                  'Sign In'
-                )}
-              </button>
-            </form>
+            <AccountForm
+              mode={mode}
+              onModeChange={setMode}
+              onSignedIn={() => {
+                setJustLoggedIn(true)
+                setIsOpen(false)
+              }}
+            />
             </div>
           </div>
         </div>,
