@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useState } from 'react'
+import Link from 'next/link'
 import { MailCheck } from 'lucide-react'
 import { useAuth } from '@/lib/auth/useAuth'
 import { authMessage } from '@/lib/auth/messages'
@@ -14,7 +15,6 @@ export const ACCOUNT_TITLES: Record<AccountMode, { title: string; subtitle: stri
 }
 
 export const MIN_PASSWORD = 8
-const CONTACT = 'mailto:careyokal@gmail.com?subject=MathMentor%20account%20request'
 const BUTTONS: Record<AccountMode, string> = { signin: 'Sign In', signup: 'Create Account', forgot: 'Send Reset Link' }
 
 export const inputClass =
@@ -28,13 +28,18 @@ interface AccountFormProps {
   onModeChange: (mode: AccountMode) => void
   onSignedIn?: () => void
   notice?: string
+  /** On the school pages, for people about to set up or join a school */
+  forSchool?: boolean
+  /** Where the link in a confirmation email leads */
+  returnTo?: string
+  initialName?: string
 }
 
-/** Sign in, create a student account, or ask for a password reset. Teacher accounts are made by the MathMentor team. */
-export default function AccountForm({ mode, onModeChange, onSignedIn, notice }: AccountFormProps) {
+/** Sign in, create an account, or ask for a password reset. */
+export default function AccountForm({ mode, onModeChange, onSignedIn, notice, forSchool, returnTo, initialName }: AccountFormProps) {
   const { signIn, signUp, sendPasswordReset, resendConfirmation } = useAuth()
   const id = useId()
-  const [name, setName] = useState('')
+  const [name, setName] = useState(initialName ?? '')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -78,8 +83,8 @@ export default function AccountForm({ mode, onModeChange, onSignedIn, notice }: 
   }
 
   const send = async (kind: 'confirm' | 'reset') => {
-    const request = kind === 'confirm' ? resendConfirmation : sendPasswordReset
-    if (await run(() => request(email.trim()))) {
+    const request = () => (kind === 'confirm' ? resendConfirmation(email.trim(), returnTo) : sendPasswordReset(email.trim()))
+    if (await run(request)) {
       setSent(kind)
       setJustSent(true)
     }
@@ -97,7 +102,7 @@ export default function AccountForm({ mode, onModeChange, onSignedIn, notice }: 
     if (password.length < MIN_PASSWORD) return setError(`Please use at least ${MIN_PASSWORD} characters for your password.`)
     let needsEmail = false
     const worked = await run(async () => {
-      const result = await signUp(email.trim(), password, name.trim())
+      const result = await signUp(email.trim(), password, name.trim(), returnTo)
       needsEmail = result.needsEmail
       return result
     })
@@ -190,7 +195,7 @@ export default function AccountForm({ mode, onModeChange, onSignedIn, notice }: 
       <div className="text-sm text-slate-600 text-center space-y-1">
         {mode === 'signin' ? (
           <p>
-            New student?{' '}
+            {forSchool ? 'New to MathMentor?' : 'New student?'}{' '}
             <button type="button" onClick={() => switchTo('signup')} className={linkClass}>Create an account</button>
           </p>
         ) : (
@@ -199,9 +204,10 @@ export default function AccountForm({ mode, onModeChange, onSignedIn, notice }: 
             <button type="button" onClick={() => switchTo('signin')} className={linkClass}>Sign in</button>
           </p>
         )}
-        {mode !== 'forgot' && (
+        {mode !== 'forgot' && !forSchool && (
           <p>
-            Teacher? <a href={CONTACT} className={linkClass}>Contact us</a> for an account.
+            Teacher? Open the invite link from your school, or{' '}
+            <Link href="/school" className={linkClass}>set up your school</Link>.
           </p>
         )}
       </div>

@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
-import { LogIn, LogOut, User, ChevronDown } from 'lucide-react'
+import { LogIn, LogOut, School, User, ChevronDown } from 'lucide-react'
 import { useAuth } from '../lib/auth/useAuth'
 import { UserRole } from '../lib/auth/types'
 import AccountForm, { ACCOUNT_TITLES, AccountMode } from './AccountForm'
@@ -185,6 +185,18 @@ export default function Auth() {
             <div className="px-4 py-3 border-b border-slate-100 sm:hidden">
               <span className="text-sm font-medium text-slate-900">{profile.name}</span>
             </div>
+            {profile.role === UserRole.TEACHER && (
+              <button
+                onClick={() => {
+                  setDropdownOpen(false)
+                  router.push('/school')
+                }}
+                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
+              >
+                <School className="w-4 h-4" />
+                <span>My school</span>
+              </button>
+            )}
             <button
               onClick={handleLogout}
               disabled={logoutLoading}

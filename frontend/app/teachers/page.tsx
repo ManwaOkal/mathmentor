@@ -7,6 +7,7 @@ import DeviceFrame from '@/components/landing/DeviceFrame'
 import TeacherDemo from '@/components/landing/TeacherScreens'
 import { useAuth } from '@/lib/auth/useAuth'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { UserRole } from '@/lib/auth/types'
 import { ChevronUp } from 'lucide-react'
 
@@ -171,6 +172,11 @@ export default function TeachersPage() {
           <p className="text-xl sm:text-2xl text-[#737373] max-w-2xl mx-auto leading-relaxed">
             Create, manage, and track student progress with ease
           </p>
+          <div className="mt-8">
+            <Link href="/school" className="inline-flex items-center justify-center px-8 py-4 bg-[#1f1f1f] text-white rounded-lg hover:bg-[#2d2d2d] transition-all font-semibold shadow-sm hover:shadow-md text-base">
+              Set Up Your School
+            </Link>
+          </div>
         </div>
       </section>
 

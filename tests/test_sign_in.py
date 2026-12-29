@@ -37,8 +37,9 @@ def supabase(monkeypatch):
     """Supabase's sign-in check. Set `state['down']` to make it fail."""
     state = {'asked': [], 'down': None}
     users = {
-        REAL_TEACHER: {'id': TEACHER_ID, 'email': 't@example.com', 'user_metadata': {'role': 'teacher'}},
-        REAL_STUDENT: {'id': STUDENT_ID, 'email': 's@example.com', 'user_metadata': {}},
+        REAL_TEACHER: {'id': TEACHER_ID, 'email': 't@example.com', 'app_metadata': {'role': 'teacher'}, 'user_metadata': {}},
+        # Students can write anything they like in user_metadata
+        REAL_STUDENT: {'id': STUDENT_ID, 'email': 's@example.com', 'app_metadata': {'provider': 'email'}, 'user_metadata': {'role': 'teacher'}},
     }
 
     def answer(request):
@@ -108,3 +109,10 @@ def test_a_sign_in_is_remembered_for_a_minute(supabase, site, monkeypatch):
     now[0] += 61
     supabase['down'] = 403
     assert site('/student', REAL_STUDENT).status_code == 401
+
+
+def test_a_changed_role_counts_straight_away(supabase, site):
+    site('/student', REAL_STUDENT), site('/teacher', REAL_TEACHER)
+    jwt_verify.forget_user(STUDENT_ID)
+    site('/student', REAL_STUDENT), site('/teacher', REAL_TEACHER)
+    assert supabase['asked'] == [REAL_STUDENT, REAL_TEACHER, REAL_STUDENT]

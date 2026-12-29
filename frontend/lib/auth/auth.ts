@@ -57,7 +57,8 @@ export function getUserProfile(user: any): UserProfile | null {
   return {
     id: user.id,
     email: user.email || '',
-    role: getUserRole(user.user_metadata),
+    // app_metadata can only be changed by the server. The other is where roles used to be kept.
+    role: getUserRole(user.app_metadata?.role ? user.app_metadata : user.user_metadata),
     name: user.user_metadata?.name || user.email?.split('@')[0] || 'User',
     avatar_url: user.user_metadata?.avatar_url,
     classroom_ids: user.user_metadata?.classroom_ids || [],

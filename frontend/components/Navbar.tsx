@@ -7,6 +7,9 @@ import { usePathname } from 'next/navigation'
 import { Menu, X } from 'lucide-react'
 import { useAuth } from '@/lib/auth/useAuth'
 
+// These pages have their own way to sign in, and no sign-in window for the menu to open
+const OWN_SIGN_IN = ['/login', '/reset-password', '/school', '/school/join']
+
 interface NavbarProps {
   leftContent?: ReactNode
   centerContent?: ReactNode
@@ -25,7 +28,7 @@ export default function Navbar({
   const pathname = usePathname()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const { user, loading } = useAuth()
-  const showSignIn = !user && !loading && pathname !== '/login'
+  const showSignIn = !user && !loading && !OWN_SIGN_IN.includes(pathname)
 
   return (
     <nav className={`sticky top-0 z-50 bg-white/90 backdrop-blur-2xl border-b border-slate-200/60 shadow-xl shadow-slate-900/10 overflow-hidden flex flex-col ${className}`}>

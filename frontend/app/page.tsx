@@ -308,6 +308,9 @@ function HomeContent() {
             <p className="text-lg sm:text-xl text-[#737373] max-w-2xl mx-auto leading-relaxed">
               Join our growing community of partner high schools.
             </p>
+            <Link href="/school" className="inline-block mt-4 py-2 font-semibold text-[#1f1f1f] underline underline-offset-4 hover:text-[#525252] transition-colors">
+              Set up your school
+            </Link>
           </div>
           
           <div className="relative overflow-hidden py-10">

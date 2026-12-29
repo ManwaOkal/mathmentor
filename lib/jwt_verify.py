@@ -48,12 +48,12 @@ def verify_supabase_token(token: str) -> Optional[Dict[str, Any]]:
             return None
         response.raise_for_status()
         user = response.json()
-        user_metadata = user.get('user_metadata') or {}
         user_info = {
             'id': user['id'],
             'email': user.get('email'),
-            'user_metadata': user_metadata,
-            'role': str(user_metadata.get('role') or 'student')
+            'user_metadata': user.get('user_metadata') or {},
+            # Only the server can change app_metadata. People can edit user_metadata themselves.
+            'role': str((user.get('app_metadata') or {}).get('role') or 'student')
         }
     except (httpx.HTTPError, KeyError, ValueError) as error:
         print(f"Could not check a sign-in with Supabase: {type(error).__name__}: {error}")
@@ -63,3 +63,10 @@ def verify_supabase_token(token: str) -> Optional[Dict[str, Any]]:
         _remembered.clear()
     _remembered[token] = (now + REMEMBER_SECONDS, user_info)
     return user_info
+
+
+def forget_user(user_id: str) -> None:
+    """Ask Supabase about this person afresh next time, because their role has just changed."""
+    for token, (_, user_info) in list(_remembered.items()):
+        if user_info['id'] == user_id:
+            _remembered.pop(token, None)

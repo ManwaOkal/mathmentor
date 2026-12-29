@@ -4,6 +4,7 @@
 
 import type { ClassProgress } from './progressReport'
 import type { LessonExtras, LessonPlan } from './lesson'
+import type { MySchool } from './school'
 
 const DEFAULT_LOCAL_API_URL = 'http://localhost:8000'
 const DEFAULT_PRODUCTION_API_URL = 'https://mathmentor-api.onrender.com'
@@ -1425,6 +1426,42 @@ class ApiClient {
     }
 
     return response.json()
+  }
+
+  // ============================================================================
+  // SCHOOLS
+  // ============================================================================
+
+  async getMySchool(): Promise<MySchool> {
+    return this.request<MySchool>('/api/school')
+  }
+
+  async createSchool(name: string): Promise<{ school_id: string }> {
+    return this.request('/api/school', { method: 'POST', body: JSON.stringify({ name }) })
+  }
+
+  async inviteTeacher(name: string): Promise<{ invite_id: string; code: string }> {
+    return this.request('/api/school/invites', { method: 'POST', body: JSON.stringify({ name }) })
+  }
+
+  async cancelInvite(inviteId: string): Promise<unknown> {
+    return this.request(`/api/school/invites/${inviteId}`, { method: 'DELETE' })
+  }
+
+  async getInvite(code: string): Promise<{ school_name: string; name: string }> {
+    return this.request(`/api/school/invites/${encodeURIComponent(code)}`)
+  }
+
+  async joinSchool(code: string): Promise<{ school_id: string }> {
+    return this.request('/api/school/join', { method: 'POST', body: JSON.stringify({ code }) })
+  }
+
+  async changeSchoolRole(userId: string, role: 'admin' | 'teacher'): Promise<unknown> {
+    return this.request(`/api/school/members/${userId}`, { method: 'PATCH', body: JSON.stringify({ role }) })
+  }
+
+  async removeFromSchool(userId: string): Promise<unknown> {
+    return this.request(`/api/school/members/${userId}`, { method: 'DELETE' })
   }
 
   // ============================================================================

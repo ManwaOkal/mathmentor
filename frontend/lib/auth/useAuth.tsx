@@ -11,9 +11,10 @@ interface AuthContextType {
   profile: UserProfile | null
   session: Session | null
   loading: boolean
-  signUp: (email: string, password: string, name: string) => Promise<{ error: AuthError | null; needsEmail: boolean }>
+  signUp: (email: string, password: string, name: string, returnTo?: string) => Promise<{ error: AuthError | null; needsEmail: boolean }>
   sendPasswordReset: (email: string) => Promise<{ error: AuthError | null }>
-  resendConfirmation: (email: string) => Promise<{ error: AuthError | null }>
+  resendConfirmation: (email: string, returnTo?: string) => Promise<{ error: AuthError | null }>
+  refreshAccount: () => Promise<unknown>
   updatePassword: (password: string) => Promise<{ error: AuthError | null }>
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>
   signOut: () => Promise<void>
@@ -179,14 +180,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  // Only students can create their own accounts. The database makes their profile (009_auto_create_user_profile.sql).
-  const signUp = async (email: string, password: string, name: string) => {
+  // Every account starts as a student's. Setting up or joining a school makes it a teacher's (016_schools.sql).
+  // The database makes their profile (009_auto_create_user_profile.sql).
+  const signUp = async (email: string, password: string, name: string, returnTo = '/login') => {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
         data: { role: UserRole.STUDENT, name },
-        emailRedirectTo: `${window.location.origin}/login`
+        emailRedirectTo: `${window.location.origin}${returnTo}`
       }
     })
     // Without a session, they have to open the link in their email first
@@ -196,8 +198,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const sendPasswordReset = (email: string) =>
     supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` })
 
-  const resendConfirmation = (email: string) =>
-    supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: `${window.location.origin}/login` } })
+  const resendConfirmation = (email: string, returnTo = '/login') =>
+    supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: `${window.location.origin}${returnTo}` } })
+
+  // Fetches the account again, for when its role has just changed
+  const refreshAccount = () => supabase.auth.refreshSession()
 
   const updatePassword = (password: string) => supabase.auth.updateUser({ password })
 
@@ -354,6 +359,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signUp,
         sendPasswordReset,
         resendConfirmation,
+        refreshAccount,
         updatePassword,
         signIn,
         signOut,

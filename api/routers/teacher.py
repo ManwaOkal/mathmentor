@@ -17,7 +17,7 @@ from rag_engine.prompts import format_document_question_generator, format_prompt
 from data_processing.smart_document_processor import SmartDocumentProcessor, DocumentBasedActivityGenerator
 from tutoring.lesson import draft_plan, make_plan, read_plan
 from tutoring.notes import find_notes, notes_text
-from tutoring.progress import class_progress, student_progress
+from tutoring.progress import class_progress, every_row, groups, student_progress
 import json
 import re
 
@@ -122,6 +122,20 @@ async def get_current_teacher(authorization: Optional[str] = Header(None)):
         raise HTTPException(status_code=403, detail="Access denied: Teacher role required")
     
     return {"id": user_info["id"], "role": "teacher"}
+
+def check_owns_classroom(supabase, classroom_id: str, teacher_id: str):
+    if not supabase.table('classrooms').select('classroom_id').eq('classroom_id', classroom_id).eq('teacher_id', teacher_id).limit(1).execute().data:
+        raise HTTPException(status_code=404, detail="Classroom not found")
+
+def own_students(supabase, student_ids: List[str], teacher_id: str) -> List[str]:
+    """The ones who are in any of this teacher's classes."""
+    classes = supabase.table('classrooms').select('classroom_id').eq('teacher_id', teacher_id).execute().data or []
+    enrolled = {
+        row['student_id']
+        for ids in groups([row['classroom_id'] for row in classes])
+        for row in every_row(lambda: supabase.table('student_enrollments').select('enrollment_id, student_id').in_('classroom_id', ids), 'enrollment_id')
+    }
+    return [student_id for student_id in dict.fromkeys(student_ids) if student_id in enrolled]
 
 @router.post("/classrooms", response_model=ClassroomResponse)
 async def create_classroom(
@@ -250,6 +264,8 @@ async def upload_document(
     try:
         metadata_dict = json.loads(metadata)
         supabase = get_supabase_client()
+        if metadata_dict.get('classroom_id'):
+            check_owns_classroom(supabase, metadata_dict['classroom_id'], user['id'])
         storage = get_storage()
         
         # Generate unique filename
@@ -1343,7 +1359,7 @@ async def assign_activity(
         
         # Create student activity assignments
         assignments = []
-        for student_id in request.student_ids:
+        for student_id in own_students(supabase, request.student_ids, user['id']):
             # Check if already assigned
             existing = supabase.table('student_activities').select('*').eq('activity_id', request.activity_id).eq('student_id', student_id).execute()
             
@@ -1856,10 +1872,6 @@ async def generate_activity_from_prompt(
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-def check_owns_classroom(supabase, classroom_id: str, teacher_id: str):
-    if not supabase.table('classrooms').select('classroom_id').eq('classroom_id', classroom_id).eq('teacher_id', teacher_id).limit(1).execute().data:
-        raise HTTPException(status_code=404, detail="Classroom not found")
-
 @router.get("/analytics/{classroom_id}")
 def get_classroom_analytics(
     classroom_id: str,
@@ -2260,6 +2272,8 @@ async def create_conversational_activity(
     """Create a conversational learning activity"""
     try:
         supabase = get_supabase_client()
+        if request.classroom_id:
+            check_owns_classroom(supabase, request.classroom_id, user['id'])
         
         # Get relevant teaching examples
         try:
