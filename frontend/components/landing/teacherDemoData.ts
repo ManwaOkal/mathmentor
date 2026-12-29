@@ -1,4 +1,7 @@
-import { CLASS_NAME, JOIN_CODE } from './demoUi'
+import { JOIN_CODE } from './demoUi'
+import { BOX_LESSON } from './lessons/box'
+import { COASTER_LESSON } from './lessons/coaster'
+import { SOLIDS_LESSON } from './lessons/solids'
 
 /** The classrooms, students and examples in the teacher demo. All of them are made up. */
 
@@ -14,6 +17,9 @@ export interface Activity {
   feedback: string
 }
 
+export const STYLES = ['Guided', 'Socratic', 'Direct', 'Discovery'] as const
+export type Style = (typeof STYLES)[number]
+
 export interface Room {
   name: string
   about: string
@@ -22,17 +28,36 @@ export interface Room {
   /** Instructions and notes for the activity a teacher writes in the demo */
   description: string
   notes: string
+  /** How the tutor would open that activity in each teaching style */
+  openings: Record<Style, string>
 }
 
 // The first activity in each room is the one the teacher writes in the demo
 export const ROOMS: Room[] = [
   {
-    name: CLASS_NAME,
-    about: 'From strips under a curve to the exact area, and why it works.',
+    name: 'Calculus: Areas and Volumes',
+    about: 'Slice it thin, add it all up, and see why integrals work.',
     code: JOIN_CODE,
-    description: 'Start with strips, then integrate. Let students ask why before giving them the rule.',
-    notes: 'integration-notes.pdf',
+    description: 'Spin the curve first. Let students guess the volume before using an integral.',
+    notes: 'volumes-notes.pdf',
+    openings: {
+      Guided: '“Let’s take the first slice together. What shape is it when you look at it face on?”',
+      Socratic: '“You know the volume of a cylinder. Could something you know help with a shape that isn’t one?”',
+      Direct: '“Each slice is a disk with radius y, so its area is πy². Integrate that from 0 to 4.”',
+      Discovery: '“Try 4 slices, then 8, then 40. Write down each total and tell me what you notice.”',
+    },
     activities: [
+      {
+        id: 'solids',
+        title: SOLIDS_LESSON.title,
+        topic: 'Volumes of revolution',
+        about: 'Spin y = √x into a vase, then find how much it holds.',
+        level: 'Advanced',
+        plan: SOLIDS_LESSON.plan,
+        score: 96,
+        feedback:
+          'Millicent saw by herself that thinner slices fit better, and set up the integral with almost no help. She is ready to spin the area between two curves.',
+      },
       {
         id: 'area',
         title: 'Area Under a Curve',
@@ -40,48 +65,53 @@ export const ROOMS: Room[] = [
         about: 'From strips to the definite integral, and why it works.',
         level: 'Intermediate',
         plan: ['Estimate with strips', 'Make the strips thinner', 'Integrate to get it exactly', 'Explain why it works'],
-        score: 96,
-        feedback:
-          'Millicent noticed by herself that strips give too much, and asked why an antiderivative gives an area. She is ready for areas below the axis.',
+        score: 90,
+        feedback: 'She noticed that strips can give too much, and asked why an antiderivative gives an area. Give her one that dips below the axis next.',
       },
       {
-        id: 'substitution',
-        title: 'Integration by Substitution',
-        topic: 'Substitution',
-        about: 'Undo the chain rule by choosing a good u.',
-        level: 'Advanced',
-        plan: ['Recall the chain rule', 'Choose a good u', 'Rewrite the integral', 'Change the limits'],
+        id: 'distance',
+        title: 'How Far Did It Go?',
+        topic: 'Applications',
+        about: 'Find the distance a car travels from the graph of its speed.',
+        level: 'Intermediate',
+        plan: ['Read the speed graph', 'Shade the distance', 'Integrate the speed'],
         score: 90,
-        feedback: 'She picks a good u straight away. Twice she kept the old limits after switching to u, so give her two or three definite integrals to practice.',
-      },
-      {
-        id: 'volumes',
-        title: 'Volumes of Revolution',
-        topic: 'Volumes',
-        about: 'Spin a curve around an axis and add up the discs.',
-        level: 'Advanced',
-        plan: ['Picture one thin disc', 'Find its volume', 'Add up all the discs'],
-        score: 90,
-        feedback: 'She drew the disc before writing anything down, which kept her setup right. She forgot to square the radius once, then caught it herself.',
+        feedback: 'She connected area with distance straight away. Her units went missing in the last step, so ask her to write them in every line.',
       },
     ],
   },
   {
     name: 'Calculus: Rates of Change',
-    about: 'Gradients, derivatives and the chain rule.',
+    about: 'Slopes, derivatives and finding the best of something.',
     code: '2B8F1D',
-    description: 'Slide two points together until the line is a tangent. Let students guess the slope first.',
+    description: 'Fold a real box first. Let students guess the best cut before using a derivative.',
     notes: 'derivative-notes.pdf',
+    openings: {
+      Guided: '“Let’s fold the first box together. If we cut 1 cm from each corner, how wide is the base?”',
+      Socratic: '“A taller box, or a wider one? How could you find out which holds more?”',
+      Direct: '“Write the volume in terms of x, differentiate it, and set the result equal to 0.”',
+      Discovery: '“Try five different cuts and write down each volume. What do you notice?”',
+    },
     activities: [
       {
-        id: 'tangent',
-        title: 'Slope of a Tangent',
-        topic: 'Derivatives',
-        about: 'Slide two points together and watch the slope settle.',
+        id: 'box',
+        title: BOX_LESSON.title,
+        topic: 'Optimization',
+        about: 'Fold the biggest box you can from one square of card.',
         level: 'Intermediate',
-        plan: ['Guess the slope', 'Slide the points together', 'Write it as a limit'],
+        plan: BOX_LESSON.plan,
         score: 96,
-        feedback: 'Millicent explained in her own words why the slope settles on one value. She is ready to find derivatives from the limit.',
+        feedback: 'Millicent ruled out x = 6 because no card would be left, before being asked. She is ready for problems where she writes the equation herself.',
+      },
+      {
+        id: 'coaster',
+        title: COASTER_LESSON.title,
+        topic: 'Derivatives',
+        about: 'Slide two points together and discover the derivative.',
+        level: 'Intermediate',
+        plan: COASTER_LESSON.plan,
+        score: 90,
+        feedback: 'She explained in her own words why the slope settles on one value. She sometimes gives the height when asked for the slope, so ask for both.',
       },
       {
         id: 'chain',
@@ -92,16 +122,6 @@ export const ROOMS: Room[] = [
         plan: ['Spot the inner function', 'Differentiate the outside', 'Multiply by the inside'],
         score: 90,
         feedback: 'She finds the inner function quickly. When there are three layers she stops one short, so try a few nested examples.',
-      },
-      {
-        id: 'rates',
-        title: 'Related Rates',
-        topic: 'Applications',
-        about: 'How fast does the water rise as a tank fills?',
-        level: 'Advanced',
-        plan: ['Draw and label the tank', 'Connect the two rates', 'Solve for the unknown'],
-        score: 90,
-        feedback: 'She starts with a clear picture and the right equation. Her units went missing in the last step.',
       },
     ],
   },
@@ -140,26 +160,26 @@ export const averageOf = (scores: number[]) => Math.round(scores.reduce((sum, sc
 export const MOMENTS = [
   {
     situation: 'Confused',
-    said: 'Why does an area come from an antiderivative?',
-    goingOn: 'They can use the rule, but they don’t see why it gives an area.',
-    help: 'Praise the question. Move the right edge by dx and ask how much area was added.',
-    before: 'By the Fundamental Theorem of Calculus, the area is F(b) − F(a), where F is an antiderivative. Here that is 9 − 0 = 9.',
-    after: 'That’s the question to ask! Slide the right edge over by a tiny dx. You added one thin sliver of area. How tall is it?',
+    said: 'Why do I have to square the y?',
+    goingOn: 'They look at the curve, and forget that every slice is a full circle.',
+    help: 'Praise the question. Have them take out one slice and name its shape.',
+    before: 'The volume of revolution is given by V = π∫y² dx, since each cross section has area πy².',
+    after: 'That’s the question to ask! Take one thin slice out of the vase and look at it face on. What shape is it, and how do you find its area?',
   },
   {
     situation: 'Almost correct',
-    said: 'The area under x² from 0 to 2 is 8.',
-    goingOn: 'They raised the power, but forgot to divide by the new one.',
-    help: 'Say what they got right first. Then have them differentiate x³ and compare.',
-    before: 'Not quite. The antiderivative of x² is x³/3, so the area is 8/3.',
-    after: 'You’re close, and 2³ is the right place to start. Differentiate x³ for me. Do you get x², or something bigger?',
+    said: 'The derivative of (3x + 1)² is 2(3x + 1).',
+    goingOn: 'They did the outside, but forgot the chain rule for what is inside.',
+    help: 'Say what they got right first. Then have them multiply it out and compare.',
+    before: 'Not quite. By the chain rule, the derivative is 6(3x + 1).',
+    after: 'You handled the square perfectly. Now look inside the brackets. When x goes up by 1, how much does 3x + 1 go up by?',
   },
   {
     situation: 'Guessing',
-    said: 'Is it 9? Or 12? Maybe 6?',
+    said: 'Is it 8π? Or 16π? Maybe 4π?',
     goingOn: 'They are trying numbers without a method.',
-    help: 'Slow them down. Ask about one strip, and how they know its height.',
-    before: 'The answer is 9. Use the power rule: the integral of x² is x³/3.',
-    after: 'One of those is right, but let’s build it so you can be sure. Take just the last strip, from 2 to 3. How tall is it, and how do you know?',
+    help: 'Slow them down. Ask about one slice, and how they know its radius.',
+    before: 'The answer is 8π. Integrate πx from 0 to 4 to get πx²/2.',
+    after: 'One of those is right, but let’s build it so you can be sure. Take just the last slice, at x = 4. What is its radius, and how do you know?',
   },
 ]

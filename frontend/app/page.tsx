@@ -7,6 +7,7 @@ import Link from 'next/link'
 import Auth from '@/components/Auth'
 import Navbar from '@/components/Navbar'
 import DeviceFrame from '@/components/landing/DeviceFrame'
+import { Backdrop, Faint } from '@/components/landing/MathDecor'
 import StudentDemo from '@/components/landing/StudentScreens'
 import { 
   CheckCircle,
@@ -90,77 +91,12 @@ function HomeContent() {
   // Show landing page only for non-logged-in users
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-gray-50 to-slate-100 relative overflow-hidden">
-      {/* Background Pattern Elements */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        {/* Aggressive gradient overlays with depth */}
-        <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_30%_20%,rgba(148,163,184,0.15),transparent_60%)]"></div>
-        <div className="absolute bottom-0 right-0 w-full h-full bg-[radial-gradient(circle_at_70%_80%,rgba(100,116,139,0.12),transparent_60%)]"></div>
-        <div className="absolute top-1/2 left-1/2 w-full h-full bg-[radial-gradient(circle_at_50%_50%,rgba(71,85,105,0.08),transparent_70%)] transform -translate-x-1/2 -translate-y-1/2"></div>
-        
-        {/* Stronger grid pattern */}
-        <div className="absolute inset-0 opacity-[0.08]" style={{
-          backgroundImage: 'linear-gradient(rgba(71,85,105,0.15) 1px, transparent 1px), linear-gradient(90deg, rgba(71,85,105,0.15) 1px, transparent 1px)',
-          backgroundSize: '40px 40px'
-        }}></div>
-        
-        {/* Math Symbols - Larger and More Visible */}
-        <div className="absolute top-20 right-1/3 text-8xl font-light text-slate-300/60 select-none rotate-12" style={{
-          filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-        }}>∑</div>
-        <div className="absolute top-40 left-1/4 text-7xl font-light text-slate-300/55 select-none -rotate-6" style={{
-          filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-        }}>∫</div>
-        <div className="absolute top-1/3 right-1/4 text-6xl font-light text-slate-300/50 select-none rotate-45" style={{
-          filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-        }}>√</div>
-        <div className="absolute bottom-1/3 left-1/3 text-7xl font-light text-slate-300/55 select-none -rotate-12" style={{
-          filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-        }}>π</div>
-        <div className="absolute bottom-40 right-1/3 text-6xl font-light text-slate-300/50 select-none rotate-6" style={{
-          filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-        }}>∞</div>
-        <div className="absolute top-1/2 left-1/2 text-5xl font-light text-slate-300/45 select-none transform -translate-x-1/2 -translate-y-1/2 rotate-12" style={{
-          filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-        }}>Δ</div>
-        <div className="absolute top-2/3 right-1/5 text-6xl font-light text-slate-300/50 select-none -rotate-45" style={{
-          filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-        }}>∂</div>
-        <div className="absolute bottom-1/4 left-1/5 text-5xl font-light text-slate-300/45 select-none rotate-12" style={{
-          filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-        }}>∇</div>
-        <div className="absolute top-1/4 right-1/5 text-5xl font-light text-slate-300/45 select-none rotate-30" style={{
-          filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-        }}>α</div>
-        <div className="absolute bottom-1/2 right-1/4 text-6xl font-light text-slate-300/50 select-none -rotate-30" style={{
-          filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-        }}>β</div>
-        <div className="absolute top-3/4 left-1/4 text-5xl font-light text-slate-300/45 select-none rotate-20" style={{
-          filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-        }}>θ</div>
-        
-        {/* Geometric shapes with stronger shadows */}
-        <div className="absolute top-32 left-1/3 w-28 h-28 border-3 border-slate-400/40 rotate-45 rounded-lg shadow-xl" style={{
-          filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.15))'
-        }}></div>
-        <div className="absolute bottom-32 right-1/4 w-24 h-24 bg-slate-300/30 rotate-12 rounded-full shadow-xl" style={{
-          filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.15))'
-        }}></div>
-        <div className="absolute top-1/2 right-20 w-20 h-20 border-3 border-slate-400/35 rotate-45 shadow-xl" style={{
-          filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.15))'
-        }}></div>
-        <div className="absolute top-1/4 left-1/5 w-18 h-18 bg-slate-300/25 rotate-30 rounded-lg shadow-lg"></div>
-        <div className="absolute bottom-1/4 right-1/5 w-22 h-22 border-3 border-slate-400/30 -rotate-12 rounded-full shadow-xl"></div>
-        
-        {/* Stronger diagonal lines */}
-        <div className="absolute top-0 left-0 w-full h-full opacity-[0.05]" style={{
-          backgroundImage: 'repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(71,85,105,0.15) 10px, rgba(71,85,105,0.15) 20px)'
-        }}></div>
-        
-        {/* Additional diagonal pattern */}
-        <div className="absolute top-0 left-0 w-full h-full opacity-[0.03]" style={{
-          backgroundImage: 'repeating-linear-gradient(-45deg, transparent, transparent 15px, rgba(71,85,105,0.12) 15px, rgba(71,85,105,0.12) 30px)'
-        }}></div>
-      </div>
+      <Backdrop>
+        <Faint formula="power" className="left-[56%] top-32 -rotate-6" />
+        <Faint sketch="tangent" className="right-[5%] top-28 rotate-6" />
+        <Faint formula="area" className="left-[46%] top-[42rem] rotate-3 xl:left-[60%]" />
+        <Faint sketch="waves" className="right-[6%] top-[41rem] -rotate-6" />
+      </Backdrop>
 
       {/* Navigation Bar */}
       <Navbar rightContent={<Auth />} />
@@ -168,10 +104,10 @@ function HomeContent() {
       {/* Hero Section - Editorial Style */}
       <section className="relative pt-8 sm:pt-12 pb-16 sm:pb-20 px-4 sm:px-6 lg:px-8 overflow-hidden">
         <div className="max-w-7xl mx-auto relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-10 lg:gap-10 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-10 lg:gap-10 items-center">
             {/* Left: Content */}
             <div>
-              <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-bold mb-8 leading-[1.05] tracking-[-0.02em]">
+              <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-6xl xl:text-8xl font-bold mb-8 leading-[1.05] tracking-[-0.02em]">
                 <span className="bg-gradient-to-r from-slate-800 via-slate-700 to-slate-900 bg-clip-text text-transparent">Train your own AI</span>{' '}
                 <span className="bg-gradient-to-r from-slate-800 via-slate-700 to-slate-900 bg-clip-text text-transparent">teaching assistants</span>
               </h1>
@@ -197,7 +133,7 @@ function HomeContent() {
                   onClick={() => {
                     window.dispatchEvent(new CustomEvent('openAuth'))
                   }}
-                  className="px-8 py-4 bg-[#1f1f1f] text-white rounded-lg hover:bg-[#2d2d2d] transition-all font-semibold shadow-sm hover:shadow-md flex items-center justify-center gap-2 text-base"
+                  className="px-8 lg:px-6 xl:px-8 py-4 whitespace-nowrap bg-[#1f1f1f] text-white rounded-lg hover:bg-[#2d2d2d] transition-all font-semibold shadow-sm hover:shadow-md flex items-center justify-center gap-2 text-base"
                 >
                   Sign In
                   <ArrowRight className="w-5 h-5" />
@@ -206,7 +142,7 @@ function HomeContent() {
                   onClick={() => {
                     window.dispatchEvent(new CustomEvent('openAuth', { detail: { mode: 'signup' } }))
                   }}
-                  className="px-8 py-4 bg-transparent text-[#1f1f1f] hover:bg-[#f5f5f5] transition-all font-semibold text-center text-base flex items-center justify-center rounded-lg"
+                  className="px-8 lg:px-4 xl:px-8 py-4 whitespace-nowrap bg-transparent text-[#1f1f1f] hover:bg-[#f5f5f5] transition-all font-semibold text-center text-base flex items-center justify-center rounded-lg"
                 >
                   Create Student Account
                 </button>
@@ -215,7 +151,7 @@ function HomeContent() {
 
             {/* Right: lesson chat showing the teacher's plan */}
             <DeviceFrame maxWidth={720}>
-              <StudentDemo start="lesson" />
+              <StudentDemo start="lesson" lesson="coaster" />
             </DeviceFrame>
           </div>
         </div>
@@ -223,79 +159,10 @@ function HomeContent() {
 
       {/* Partners Section - Enhanced */}
       <section className="relative py-20 sm:py-28 px-4 sm:px-6 lg:px-8 bg-gradient-to-br from-slate-50 via-gray-50 to-slate-100 overflow-hidden">
-        {/* Background Pattern Elements */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_30%_20%,rgba(148,163,184,0.15),transparent_60%)]"></div>
-          <div className="absolute bottom-0 right-0 w-full h-full bg-[radial-gradient(circle_at_70%_80%,rgba(100,116,139,0.12),transparent_60%)]"></div>
-          <div className="absolute top-1/2 left-1/2 w-full h-full bg-[radial-gradient(circle_at_50%_50%,rgba(71,85,105,0.08),transparent_70%)] transform -translate-x-1/2 -translate-y-1/2"></div>
-          
-          <div className="absolute inset-0 opacity-[0.08]" style={{
-            backgroundImage: 'linear-gradient(rgba(71,85,105,0.15) 1px, transparent 1px), linear-gradient(90deg, rgba(71,85,105,0.15) 1px, transparent 1px)',
-            backgroundSize: '40px 40px'
-          }}></div>
-          
-          {/* Diagonal lines from top right to bottom left */}
-          <div className="absolute top-0 left-0 w-full h-full opacity-[0.06]" style={{
-            backgroundImage: 'repeating-linear-gradient(-45deg, transparent, transparent 10px, rgba(71,85,105,0.15) 10px, rgba(71,85,105,0.15) 20px)'
-          }}></div>
-          
-          {/* Math Symbols - Floating around the section */}
-          <div className="absolute top-20 right-1/4 text-7xl font-light text-slate-300/50 select-none rotate-12" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>∑</div>
-          <div className="absolute top-40 left-1/5 text-6xl font-light text-slate-300/45 select-none -rotate-6" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>∫</div>
-          <div className="absolute top-1/3 right-1/5 text-5xl font-light text-slate-300/40 select-none rotate-45" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>√</div>
-          <div className="absolute bottom-1/3 left-1/4 text-6xl font-light text-slate-300/45 select-none -rotate-12" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>π</div>
-          <div className="absolute bottom-40 right-1/3 text-5xl font-light text-slate-300/40 select-none rotate-6" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>∞</div>
-          <div className="absolute top-1/2 left-1/2 text-4xl font-light text-slate-300/35 select-none transform -translate-x-1/2 -translate-y-1/2 rotate-12" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>Δ</div>
-          <div className="absolute top-2/3 right-1/6 text-5xl font-light text-slate-300/40 select-none -rotate-45" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>∂</div>
-          <div className="absolute bottom-1/4 left-1/6 text-4xl font-light text-slate-300/35 select-none rotate-12" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>∇</div>
-          <div className="absolute top-1/4 right-1/6 text-4xl font-light text-slate-300/35 select-none rotate-30" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>α</div>
-          <div className="absolute bottom-1/2 right-1/5 text-5xl font-light text-slate-300/40 select-none -rotate-30" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>β</div>
-          <div className="absolute top-3/4 left-1/5 text-4xl font-light text-slate-300/35 select-none rotate-20" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>θ</div>
-          
-          {/* Geometric shapes with stronger shadows */}
-          <div className="absolute top-32 left-1/3 w-24 h-24 border-3 border-slate-400/35 rotate-45 rounded-lg shadow-xl" style={{
-            filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.15))',
-            borderWidth: '3px'
-          }}></div>
-          <div className="absolute bottom-32 right-1/4 w-20 h-20 bg-slate-300/25 rotate-12 rounded-full shadow-xl" style={{
-            filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.15))'
-          }}></div>
-          <div className="absolute top-1/2 right-20 w-18 h-18 border-3 border-slate-400/30 rotate-45 shadow-xl" style={{
-            filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.15))',
-            borderWidth: '3px'
-          }}></div>
-          <div className="absolute top-1/4 left-1/5 w-16 h-16 bg-slate-300/20 rotate-30 rounded-lg shadow-lg"></div>
-          <div className="absolute bottom-1/4 right-1/5 w-20 h-20 border-3 border-slate-400/25 -rotate-12 rounded-full shadow-xl" style={{
-            filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.15))',
-            borderWidth: '3px'
-          }}></div>
-          <div className="absolute top-2/3 left-1/4 w-14 h-14 border-3 border-slate-400/30 rotate-45 rounded-lg shadow-lg" style={{
-            borderWidth: '3px'
-          }}></div>
-          <div className="absolute bottom-1/3 left-1/6 w-22 h-22 bg-slate-300/20 -rotate-45 rounded-lg shadow-xl"></div>
-        </div>
+        <Backdrop>
+          <Faint formula="limit" className="left-[5%] top-28 -rotate-6" />
+          <Faint sketch="peak" className="right-[8%] top-24 rotate-6" />
+        </Backdrop>
         
         <div className="max-w-7xl mx-auto relative z-10">
           <div className="text-center mb-12 sm:mb-16">
@@ -308,9 +175,6 @@ function HomeContent() {
             <p className="text-lg sm:text-xl text-[#737373] max-w-2xl mx-auto leading-relaxed">
               Join our growing community of partner high schools.
             </p>
-            <Link href="/school" className="inline-block mt-4 py-2 font-semibold text-[#1f1f1f] underline underline-offset-4 hover:text-[#525252] transition-colors">
-              Set up your school
-            </Link>
           </div>
           
           <div className="relative overflow-hidden py-10">
@@ -398,86 +262,10 @@ function HomeContent() {
 
       {/* Call to Action Section */}
       <section className="relative py-20 sm:py-24 px-4 sm:px-6 lg:px-8 bg-gradient-to-br from-slate-50 via-gray-50 to-slate-100 overflow-hidden">
-        {/* Background Pattern Elements - Matching landing page style with variations */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          {/* Gradient overlays - slightly different positioning */}
-          <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_40%_30%,rgba(148,163,184,0.12),transparent_60%)]"></div>
-          <div className="absolute bottom-0 right-0 w-full h-full bg-[radial-gradient(circle_at_60%_70%,rgba(100,116,139,0.10),transparent_60%)]"></div>
-          <div className="absolute top-1/2 left-1/2 w-full h-full bg-[radial-gradient(circle_at_50%_50%,rgba(71,85,105,0.06),transparent_70%)] transform -translate-x-1/2 -translate-y-1/2"></div>
-          
-          {/* Grid pattern - slightly different opacity */}
-          <div className="absolute inset-0 opacity-[0.06]" style={{
-            backgroundImage: 'linear-gradient(rgba(71,85,105,0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(71,85,105,0.12) 1px, transparent 1px)',
-            backgroundSize: '40px 40px'
-          }}></div>
-          
-          {/* Diagonal lines - varied pattern */}
-          <div className="absolute top-0 left-0 w-full h-full opacity-[0.04]" style={{
-            backgroundImage: 'repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(71,85,105,0.12) 10px, rgba(71,85,105,0.12) 20px)'
-          }}></div>
-          
-          {/* Additional diagonal pattern - different angle */}
-          <div className="absolute top-0 left-0 w-full h-full opacity-[0.025]" style={{
-            backgroundImage: 'repeating-linear-gradient(-45deg, transparent, transparent 15px, rgba(71,85,105,0.10) 15px, rgba(71,85,105,0.10) 30px)'
-          }}></div>
-          
-          {/* Math Symbols - Floating around the section */}
-          <div className="absolute top-20 right-1/4 text-6xl font-light text-slate-300/45 select-none rotate-12" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>∑</div>
-          <div className="absolute top-40 left-1/5 text-5xl font-light text-slate-300/40 select-none -rotate-6" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>∫</div>
-          <div className="absolute top-1/3 right-1/5 text-4xl font-light text-slate-300/35 select-none rotate-45" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>√</div>
-          <div className="absolute bottom-1/3 left-1/4 text-5xl font-light text-slate-300/40 select-none -rotate-12" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>π</div>
-          <div className="absolute bottom-40 right-1/3 text-4xl font-light text-slate-300/35 select-none rotate-6" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>∞</div>
-          <div className="absolute top-1/2 left-1/2 text-3xl font-light text-slate-300/30 select-none transform -translate-x-1/2 -translate-y-1/2 rotate-12" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>Δ</div>
-          <div className="absolute top-2/3 right-1/6 text-4xl font-light text-slate-300/35 select-none -rotate-45" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>∂</div>
-          <div className="absolute bottom-1/4 left-1/6 text-3xl font-light text-slate-300/30 select-none rotate-12" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>∇</div>
-          <div className="absolute top-1/4 right-1/6 text-3xl font-light text-slate-300/30 select-none rotate-30" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>α</div>
-          <div className="absolute bottom-1/2 right-1/5 text-4xl font-light text-slate-300/35 select-none -rotate-30" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>β</div>
-          <div className="absolute top-3/4 left-1/5 text-3xl font-light text-slate-300/30 select-none rotate-20" style={{
-            filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-          }}>θ</div>
-          
-          {/* Geometric shapes */}
-          <div className="absolute top-32 left-1/3 w-20 h-20 border-3 border-slate-400/30 rotate-45 rounded-lg shadow-lg" style={{
-            filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))',
-            borderWidth: '3px'
-          }}></div>
-          <div className="absolute bottom-32 right-1/4 w-18 h-18 bg-slate-300/20 rotate-12 rounded-full shadow-lg" style={{
-            filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))'
-          }}></div>
-          <div className="absolute top-1/2 right-20 w-16 h-16 border-3 border-slate-400/25 rotate-45 shadow-lg" style={{
-            filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))',
-            borderWidth: '3px'
-          }}></div>
-          <div className="absolute top-1/4 left-1/5 w-14 h-14 bg-slate-300/15 rotate-30 rounded-lg shadow-md"></div>
-          <div className="absolute bottom-1/4 right-1/5 w-18 h-18 border-3 border-slate-400/20 -rotate-12 rounded-full shadow-lg" style={{
-            filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))',
-            borderWidth: '3px'
-          }}></div>
-          <div className="absolute top-2/3 left-1/4 w-12 h-12 border-3 border-slate-400/25 rotate-45 rounded-lg shadow-md" style={{
-            borderWidth: '3px'
-          }}></div>
-          <div className="absolute bottom-1/3 left-1/6 w-20 h-20 bg-slate-300/15 -rotate-45 rounded-lg shadow-lg"></div>
-        </div>
+        <Backdrop>
+          <Faint sketch="vase" className="left-[8%] top-28 -rotate-6" />
+          <Faint formula="volume" className="right-[7%] top-32 rotate-6" />
+        </Backdrop>
 
         <div className="max-w-5xl mx-auto relative z-10">
           <div className="text-center mb-12 sm:mb-16">

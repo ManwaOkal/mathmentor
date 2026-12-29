@@ -2,8 +2,11 @@
 
 import { useState } from 'react'
 import { BookOpen, CheckCircle2, ChevronRight, Clock, PlusCircle, Users } from 'lucide-react'
-import { AppBar, Caret, CLASS_NAME, JOIN_CODE, Maths, pressable, Screen, Sup, useScreens, V } from './demoUi'
-import TeacherLessonPreview from './TeacherLessonPreview'
+import { AppBar, Caret, JOIN_CODE, pressable, Screen, useScreens } from './demoUi'
+import LessonPlayer from './LessonPlayer'
+import { BOX_LESSON } from './lessons/box'
+import { COASTER_LESSON } from './lessons/coaster'
+import { STUDENT } from './lessons/lesson'
 import { typeText, useDemoPlayer, type Frame } from './useDemoPlayer'
 
 /**
@@ -12,7 +15,6 @@ import { typeText, useDemoPlayer, type Frame } from './useDemoPlayer'
  * Names and scores are made up.
  */
 
-const STUDENT = 'Millicent'
 const card = 'rounded-md border border-slate-200 bg-white shadow-sm sm:rounded-lg'
 
 interface Activity {
@@ -23,72 +25,81 @@ interface Activity {
   feedback: React.ReactNode
 }
 
-const LESSON: Activity = {
-  title: 'Area Under a Curve',
-  score: 96,
-  stats: ['12 min', '14', '7'],
-  feedback: (
-    <>
-      <strong className="font-semibold text-slate-900">Excellent work, Millicent!</strong> You saw the strips close in on 9, then
-      integrated{' '}
-      <Maths>
-        <V>x</V>
-        <Sup>2</Sup>
-      </Maths>{' '}
-      to get it exactly. Asking why an antiderivative gives an area took you to the big idea of calculus.
-    </>
-  ),
-}
-
 interface Room {
   name: string
   about: string
   joined: string
-  assigned?: Activity
+  /** The lesson waiting to be started, and what it leads to */
+  lesson: 'box' | 'coaster'
+  assigned: Activity
   completed: Activity[]
 }
 
-const ROOMS: Room[] = [
-  {
-    name: CLASS_NAME,
-    about: 'From strips under a curve to the exact area, and why it works.',
-    joined: 'Joined today',
-    assigned: LESSON,
-    completed: [
-      {
-        title: 'Antiderivatives',
-        score: 90,
-        stats: ['9 min', '10', '5'],
-        feedback: 'You reversed the power rule every time, and checked your answers by differentiating. Next time, remember to add the constant C when there are no limits.',
-      },
-      {
-        title: 'Summing Thin Strips',
-        score: 88,
-        stats: ['11 min', '12', '6'],
-        feedback: 'You set up the strips well and saw why more of them get closer to the true area. Take care with the width of each strip when the interval does not start at 0.',
-      },
-    ],
+const OPTIMIZING: Room = {
+  name: 'Calculus: Highs and Lows',
+  about: 'Use derivatives to find the biggest, the smallest and the best.',
+  joined: 'Joined today',
+  lesson: 'box',
+  assigned: {
+    title: BOX_LESSON.title,
+    score: 96,
+    stats: ['13 min', '14', '7'],
+    feedback: (
+      <>
+        <strong className="font-semibold text-slate-900">Excellent work, {STUDENT}!</strong> You saw that the best box is where the curve is flat, and
+        you ruled out x = 6 because there would be no card left. Always asking whether an answer makes sense is a great habit.
+      </>
+    ),
   },
-  {
-    name: 'Calculus: Rates of Change',
-    about: 'Gradients, derivatives and the chain rule.',
-    joined: 'Joined last week',
-    completed: [
-      {
-        title: 'Slope of a Tangent',
-        score: 92,
-        stats: ['10 min', '12', '6'],
-        feedback: 'You slid two points together until the line between them became a tangent, and explained why its slope settles on one value. Lovely reasoning.',
-      },
-      {
-        title: 'The Chain Rule',
-        score: 86,
-        stats: ['14 min', '16', '8'],
-        feedback: 'You spotted the inner function each time. Multiply by its derivative before you simplify, and the last two answers would have been right.',
-      },
-    ],
+  completed: [
+    {
+      title: 'The Power Rule',
+      score: 90,
+      stats: ['9 min', '10', '5'],
+      feedback: 'You used the rule quickly and correctly, even with negative powers. Next time, rewrite roots as powers before you start.',
+    },
+    {
+      title: 'Where Is the Curve Flat?',
+      score: 88,
+      stats: ['11 min', '12', '6'],
+      feedback: 'You set the derivative to zero without being told. Remember to check both sides, so you know if it is a high point or a low one.',
+    },
+  ],
+}
+
+const SLOPES: Room = {
+  name: 'Calculus: Slopes and Change',
+  about: 'How fast is it changing right now? Meet the derivative.',
+  joined: 'Joined last week',
+  lesson: 'coaster',
+  assigned: {
+    title: COASTER_LESSON.title,
+    score: 94,
+    stats: ['12 min', '13', '6'],
+    feedback: (
+      <>
+        <strong className="font-semibold text-slate-900">Lovely work, {STUDENT}!</strong> You asked how a curve can have one slope, then worked out
+        for yourself that it is zero at the top of the hill. You are ready to use it to find highs and lows.
+      </>
+    ),
   },
-]
+  completed: [
+    {
+      title: 'Getting Close: Limits',
+      score: 92,
+      stats: ['10 min', '12', '6'],
+      feedback: 'You explained what happens as x gets close to a value without ever reaching it. That idea is behind everything that comes next.',
+    },
+    {
+      title: 'Average Speed',
+      score: 86,
+      stats: ['14 min', '16', '8'],
+      feedback: 'You read the graph well and found each average speed. Write the units every time, and the last two would have been right.',
+    },
+  ],
+}
+
+const ROOMS = [OPTIMIZING, SLOPES]
 
 /* ---------- Join a classroom ---------- */
 
@@ -126,7 +137,7 @@ function JoinClassroom({ onHome, onEnter }: { onHome: () => void; onEnter: () =>
             </span>
             <div>
               <div className="text-sm font-bold text-slate-900 sm:text-[15px]">{state.joined ? 'You’re in!' : 'Join a Classroom'}</div>
-              <div className="text-[12px] sm:text-xs">{state.joined ? CLASS_NAME : 'Enter the join code from your teacher'}</div>
+              <div className="text-[12px] sm:text-xs">{state.joined ? OPTIMIZING.name : 'Enter the join code from your teacher'}</div>
             </div>
             <div
               className={`flex h-11 w-full items-center justify-center rounded-md border-2 font-mono text-sm tracking-[0.25em] transition-colors duration-300 sm:h-11 sm:text-lg ${
@@ -217,24 +228,22 @@ function AssignedActivities({
       <AppBar title={room.name} user={STUDENT} onHome={onHome} />
       <div className="flex min-h-0 flex-1">
         <div className="w-full space-y-2.5 bg-white p-3.5 sm:w-[46%] sm:space-y-2 sm:border-r sm:border-slate-200 sm:p-3">
-          {room.assigned && (
-            <div className={`${card} p-3`}>
-              <div className="flex items-center gap-2">
-                <Clock className="h-3 w-3 flex-shrink-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                <div className="min-w-0">
-                  <div className="truncate text-[12px] font-semibold text-slate-900 sm:text-xs">{room.assigned.title}</div>
-                  <div className="text-[11px] text-slate-500 sm:text-[10px]">Assigned</div>
-                </div>
+          <div className={`${card} p-3`}>
+            <div className="flex items-center gap-2">
+              <Clock className="h-3 w-3 flex-shrink-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+              <div className="min-w-0">
+                <div className="truncate text-[12px] font-semibold text-slate-900 sm:text-xs">{room.assigned.title}</div>
+                <div className="text-[11px] text-slate-500 sm:text-[10px]">Assigned</div>
               </div>
-              <button
-                type="button"
-                onClick={onStart}
-                className={`${pressable} mt-2.5 w-full rounded-md bg-slate-900 py-2.5 text-center text-[12px] font-medium text-white hover:bg-slate-700 sm:mt-2 sm:py-2 sm:text-[11px]`}
-              >
-                Start Activity
-              </button>
             </div>
-          )}
+            <button
+              type="button"
+              onClick={onStart}
+              className={`${pressable} mt-2.5 w-full rounded-md bg-slate-900 py-2.5 text-center text-[12px] font-medium text-white hover:bg-slate-700 sm:mt-2 sm:py-2 sm:text-[11px]`}
+            >
+              Start Activity
+            </button>
+          </div>
           {room.completed.map((activity) => (
             <button
               key={activity.title}
@@ -315,10 +324,10 @@ function Feedback({ activity, onHome, onBack }: { activity: Activity; onHome: ()
 
 type StudentScreen = 'join' | 'classes' | 'activities' | 'lesson' | 'feedback'
 
-export default function StudentDemo({ start }: { start: StudentScreen }) {
+export default function StudentDemo({ start, lesson = 'box' }: { start: StudentScreen; lesson?: Room['lesson'] }) {
   const { ref, screen, go } = useScreens(start)
-  const [room, setRoom] = useState(ROOMS[0])
-  const [activity, setActivity] = useState(LESSON)
+  const [room, setRoom] = useState(lesson === 'coaster' ? SLOPES : OPTIMIZING)
+  const [activity, setActivity] = useState(room.assigned)
 
   const goHome = () => go('classes')
   const open = (next: Room) => {
@@ -329,13 +338,14 @@ export default function StudentDemo({ start }: { start: StudentScreen }) {
     setActivity(next)
     go('feedback')
   }
+  const play = { onHome: goHome, onResults: () => review(room.assigned) }
 
   return (
     <div ref={ref} tabIndex={-1} className="h-full focus:outline-none">
-      {screen === 'join' && <JoinClassroom onHome={goHome} onEnter={() => open(ROOMS[0])} />}
+      {screen === 'join' && <JoinClassroom onHome={goHome} onEnter={() => open(OPTIMIZING)} />}
       {screen === 'classes' && <MyClasses onHome={goHome} onJoin={() => go('join')} onOpen={open} />}
       {screen === 'activities' && <AssignedActivities room={room} onHome={goHome} onStart={() => go('lesson')} onReview={review} />}
-      {screen === 'lesson' && <TeacherLessonPreview onHome={goHome} onResults={() => review(LESSON)} />}
+      {screen === 'lesson' && (room.lesson === 'coaster' ? <LessonPlayer lesson={COASTER_LESSON} {...play} /> : <LessonPlayer lesson={BOX_LESSON} {...play} />)}
       {screen === 'feedback' && <Feedback activity={activity} onHome={goHome} onBack={() => go('activities')} />}
     </div>
   )

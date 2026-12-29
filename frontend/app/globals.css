@@ -337,6 +337,11 @@ h1, h2, h3, h4, h5, h6 {
   }
 }
 
+/* Behind the live pictures in the demo lessons */
+.demo-night {
+  background: radial-gradient(circle at 25% 15%, #1e1b4b 0%, #0b1026 45%, #020617 100%);
+}
+
 .demo-word {
   display: inline-block;
   animation: demo-word 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;

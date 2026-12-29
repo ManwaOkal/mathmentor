@@ -1,175 +1,21 @@
 'use client'
 
-import { Fragment, useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Brain, Check, FileText, RotateCcw, Send } from 'lucide-react'
-import AreaGraph, { STRIP_COUNTS, type GraphState } from './AreaGraph'
-import { AppBar, Caret, Evaluated, Frac, Integral, Maths, pressable, Sup, TEACHER, V } from './demoUi'
-import GraphExplorer from './GraphExplorer'
-import { typeText, useDemoPlayer, type Frame } from './useDemoPlayer'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowUpRight, Brain, Check, FileText, Maximize2, RotateCcw, Send } from 'lucide-react'
+import { AppBar, Caret, pressable, TEACHER } from './demoUi'
+import { playLesson, toWords, WORD_MS, type Lesson } from './lessons/lesson'
+import { useDemoPlayer } from './useDemoPlayer'
 
 /**
- * The lesson in the student demo: a curious student works through a calculus
- * lesson that the teacher prepared.
+ * Plays a lesson that a teacher prepared, with a curious student.
  *
  * The student types each question, MathMentor answers a word at a time, and
- * the graph keeps up with the conversation. The visitor can press Send to move
- * things along, open the graph and play with it, answer the last question, and
- * then ask some of their own.
+ * the picture keeps up with the conversation. The visitor can press Send to
+ * move things along, open the picture and play with it, answer the last
+ * question, and then ask some of their own.
  */
 
-const PLAN = ['Estimate with strips', 'Make the strips thinner', 'Integrate to get it exactly', 'Explain why it works']
-
-const STUCK = 'I’m stuck'
-const ANSWERS = ['4', '8/3', '8', STUCK]
-const CORRECT_ANSWER = '8/3'
-const FEEDBACK: Record<string, string> = {
-  '4': 'That is the height at x = 2. Put 2 into x³/3 instead.',
-  '8/3': 'Yes! 2³ ÷ 3 = 8/3. You found it and you know why it works.',
-  '8': 'So close. That is 2³, now divide it by 3.',
-  [STUCK]: 'No problem. Put 2 into x³/3, then put 0 in, and take one from the other.',
-}
-
-const X_SQUARED = (
-  <>
-    <V>x</V>
-    <Sup>2</Sup>
-  </>
-)
-const X_CUBED_OVER_3 = <Frac top={<><V>x</V><Sup>3</Sup></>} bottom="3" />
-
-// Tutor text is a list of words and formulas, revealed one after another
-type Message = { from: 'student'; text: string } | { from: 'tutor'; parts: React.ReactNode[] }
-
-const MESSAGES: Message[] = [
-  {
-    from: 'tutor',
-    parts: [
-      `Hi Millicent! ${TEACHER} prepared this lesson for you. We start with the area under`,
-      <Maths key="y"><V>y</V> = {X_SQUARED}</Maths>,
-      'from 0 to 3. Three strips give about 14.',
-    ],
-  },
-  { from: 'student', text: 'The strips poke out above the curve. Isn’t 14 too big?' },
-  { from: 'tutor', parts: ['Sharp eye, it is! Next in your teacher’s plan: watch the total as the strips get thinner.'] },
-  { from: 'student', text: 'It’s heading for 9! How do we land on it exactly?' },
-  {
-    from: 'tutor',
-    parts: [
-      'That is step 3 of the plan. We integrate:',
-      <Maths key="integral">
-        <Integral from="0" to="3" /> {X_SQUARED} <V>dx</V> = <Evaluated from="0" to="3">{X_CUBED_OVER_3}</Evaluated> = 9
-      </Maths>,
-    ],
-  },
-  { from: 'student', text: 'Wait, why does an area come from an antiderivative?' },
-  {
-    from: 'tutor',
-    parts: [
-      `${TEACHER} hoped you’d ask! Nudge the right edge by`,
-      <Maths key="dx"><V>dx</V>.</Maths>,
-      'The area grows by a sliver',
-      <Maths key="h">{X_SQUARED}</Maths>,
-      'tall, so its rate of change is',
-      <Maths key="r">{X_SQUARED}.</Maths>,
-      'The function with that derivative is',
-      <Maths key="a">{X_CUBED_OVER_3}.</Maths>,
-    ],
-  },
-  {
-    from: 'tutor',
-    parts: ['Your turn. What is the area from 0 to 2?'],
-  },
-]
-const QUESTION = MESSAGES.length - 1
-
-// What the visitor can ask once they have solved it
-const FOLLOW_UPS: { ask: string; reply: React.ReactNode[]; graph: GraphState }[] = [
-  {
-    ask: 'What if the curve goes below the axis?',
-    reply: [
-      'Then that part counts as negative. Look at',
-      <Maths key="sin"><V>y</V> = sin <V>x</V>.</Maths>,
-      'The hill adds 2 and the dip takes away 2, so the integral over a full wave is 0.',
-    ],
-    graph: { mode: 'wave' },
-  },
-  {
-    ask: 'Where would I ever use this?',
-    reply: ['Anywhere something builds up. Say this curve is the speed of your bus. The area under it is how far you have traveled. Same idea, same integral!'],
-    graph: { mode: 'speed' },
-  },
-  {
-    ask: 'Is there a curve this can’t do?',
-    reply: [
-      'Lovely question, yes! This bell curve,',
-      <Maths key="bell"><V>e</V><Sup>−<V>x</V>²</Sup>,</Maths>,
-      'has no simple antiderivative. So we go back to where you started: lots of thin strips.',
-    ],
-    graph: { mode: 'bell' },
-  },
-]
 const REPLY_MS = 1100
-
-const WORD_MS = 48
-
-/** Splits text into words so each can fade in on its own. */
-const toWords = (parts: React.ReactNode[]) =>
-  parts.flatMap((part) => (typeof part === 'string' ? part.split(' ') : [part]))
-
-const readingTime = (index: number) => {
-  const message = MESSAGES[index]
-  return message.from === 'tutor' ? toWords(message.parts).length * (WORD_MS + 95) : 0
-}
-
-interface LessonState {
-  shown: number
-  draft: string
-  sending: boolean
-  thinking: boolean
-  step: number
-  graph: GraphState
-}
-
-const FRAMES: Frame<LessonState>[] = (() => {
-  const frames: Frame<LessonState>[] = []
-  let now: LessonState = {
-    shown: 1,
-    draft: '',
-    sending: false,
-    thinking: false,
-    step: 0,
-    graph: { mode: 'strips', strips: STRIP_COUNTS[0] },
-  }
-  const show = (change: Partial<LessonState>, hold: number) => {
-    now = { ...now, ...change }
-    frames.push({ state: now, hold })
-  }
-  const studentAsks = (index: number) => {
-    const { text } = MESSAGES[index] as { text: string }
-    const before = now
-    frames.push(...typeText(text, (draft) => ({ ...before, draft })))
-    show({ draft: text }, 380)
-    show({ sending: true }, 150)
-    show({ sending: false, draft: '', shown: index + 1 }, 550)
-    show({ thinking: true }, 1000)
-  }
-  const tutorSays = (index: number, change: Partial<LessonState> = {}) =>
-    show({ ...change, thinking: false, shown: index + 1 }, readingTime(index))
-
-  show({}, readingTime(0))
-  studentAsks(1)
-  tutorSays(2, { step: 1 })
-  for (const strips of STRIP_COUNTS.slice(1)) show({ graph: { mode: 'strips', strips } }, 850)
-  studentAsks(3)
-  tutorSays(4, { step: 2, graph: { mode: 'area' } })
-  show({}, 1300)
-  studentAsks(5)
-  tutorSays(6, { step: 3, graph: { mode: 'sliver' } })
-  show({}, 1200)
-  show({ thinking: true }, 800)
-  tutorSays(QUESTION, { graph: { mode: 'ask' } })
-  return frames
-})()
 
 function TutorAvatar() {
   return (
@@ -219,9 +65,25 @@ function TutorMessage({ parts, children }: { parts: React.ReactNode[]; children?
   )
 }
 
-export default function TeacherLessonPreview({ onHome, onResults }: { onHome: () => void; onResults: () => void }) {
+interface LessonPlayerProps<View> {
+  lesson: Lesson<View>
+  onHome: () => void
+  onResults: () => void
+}
+
+/** The picture a lesson opens on. */
+function firstView<View>(lines: Lesson<View>['lines']): View {
+  const [first] = lines
+  if (first.from !== 'tutor' || !first.view) throw new Error('A lesson starts with the tutor and a picture')
+  return first.view
+}
+
+export default function LessonPlayer<View>({ lesson, onHome, onResults }: LessonPlayerProps<View>) {
+  const { plan, lines, answers, followUps, Picture, Explorer } = lesson
+  const question = lines.length - 1
+  const frames = useMemo(() => playLesson(lines, firstView(lines)), [lines])
   const [exploring, setExploring] = useState(false)
-  const { ref, state, done, run, replay, skipTo } = useDemoPlayer(FRAMES, { paused: exploring })
+  const { ref, state, done, run, replay, skipTo } = useDemoPlayer(frames, { paused: exploring })
   const [answer, setAnswer] = useState<string | null>(null)
   // The visitor's own questions, in the order they asked them, and how many have a reply
   const [asked, setAsked] = useState<number[]>([])
@@ -229,10 +91,12 @@ export default function TeacherLessonPreview({ onHome, onResults }: { onHome: ()
   const [offering, setOffering] = useState(false)
   const chatRef = useRef<HTMLDivElement>(null)
 
-  const solved = answer === CORRECT_ANSWER
-  const step = solved ? PLAN.length : state.step
+  const chosenAnswer = answers.find(({ text }) => text === answer)
+  const solved = !!chosenAnswer?.correct
+  const step = solved ? plan.length : state.step
   const waiting = replied < asked.length
-  const graph = replied > 0 ? FOLLOW_UPS[asked[replied - 1]].graph : state.graph
+  const view = replied > 0 ? followUps[asked[replied - 1]].view : state.view
+  const [caption, result] = lesson.caption(view, solved)
 
   useEffect(() => {
     if (!waiting) return
@@ -243,11 +107,11 @@ export default function TeacherLessonPreview({ onHome, onResults }: { onHome: ()
   // Offer more questions once there has been time to read what came before
   useEffect(() => {
     setOffering(false)
-    if (!solved || waiting || replied === FOLLOW_UPS.length) return
-    const words = replied > 0 ? toWords(FOLLOW_UPS[asked[replied - 1]].reply).length : 0
+    if (!solved || waiting || replied === followUps.length) return
+    const words = replied > 0 ? toWords(followUps[asked[replied - 1]].reply).length : 0
     const timer = setTimeout(() => setOffering(true), 1800 + words * 100)
     return () => clearTimeout(timer)
-  }, [solved, waiting, replied, asked])
+  }, [solved, waiting, replied, asked, followUps])
 
   // Follow the conversation. This scrolls the chat only, never the page.
   useEffect(() => {
@@ -269,32 +133,32 @@ export default function TeacherLessonPreview({ onHome, onResults }: { onHome: ()
     <div
       ref={ref}
       role="group"
-      aria-label="Example lesson: a student asks MathMentor why integration gives the area under a curve"
+      aria-label={`Example lesson: ${lesson.about}`}
       className="relative flex h-full flex-col bg-white text-left"
     >
-      <AppBar title="Area Under a Curve" badge={`Prepared by ${TEACHER}`} onHome={onHome} />
+      <AppBar title={lesson.title} badge={`Prepared by ${TEACHER}`} onHome={onHome} />
 
       <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
         {/* The teacher's plan and the graph being discussed: above the chat on a phone, beside it on a laptop */}
-        <div className="flex flex-shrink-0 flex-col gap-2 border-b border-slate-200 bg-slate-50 sm:w-[36%] sm:border-b-0 sm:border-r">
+        <div className="flex flex-shrink-0 flex-col gap-2 border-b border-slate-200 bg-slate-50 sm:w-[42%] sm:border-b-0 sm:border-r">
           <div className="flex items-center gap-1.5 bg-slate-900 px-2 py-1.5 text-[11px] font-semibold leading-tight text-white sm:px-3 sm:text-[11px]">
             <FileText className="hidden h-3 w-3 flex-shrink-0 sm:block" aria-hidden="true" />
             Your teacher’s lesson plan
-            <span className="ml-auto font-normal text-slate-300 sm:hidden">{solved ? 'All done' : `Step ${step + 1} of ${PLAN.length}`}</span>
+            <span className="ml-auto font-normal text-slate-300 sm:hidden">{solved ? 'All done' : `Step ${step + 1} of ${plan.length}`}</span>
           </div>
           <div className="px-3 sm:hidden">
             <div aria-hidden="true" className="flex gap-1">
-              {PLAN.map((label, index) => (
+              {plan.map((label, index) => (
                 <span
                   key={label}
                   className={`h-1 flex-1 rounded-full transition-colors duration-500 ${index < step ? 'bg-green-600' : index === step ? 'bg-blue-600' : 'bg-slate-200'}`}
                 />
               ))}
             </div>
-            <div className="mt-1.5 text-[12px] font-medium leading-tight text-slate-900">{PLAN[step] ?? 'You finished the plan'}</div>
+            <div className="mt-1.5 text-[12px] font-medium leading-tight text-slate-900">{plan[step] ?? 'You finished the plan'}</div>
           </div>
           <ol className="hidden space-y-0.5 px-2 sm:block">
-            {PLAN.map((label, index) => (
+            {plan.map((label, index) => (
               <li
                 key={label}
                 aria-current={index === step ? 'step' : undefined}
@@ -317,7 +181,25 @@ export default function TeacherLessonPreview({ onHome, onResults }: { onHome: ()
               </li>
             ))}
           </ol>
-          <AreaGraph graph={graph} solved={solved} onExplore={() => setExploring(true)} />
+          <button
+            type="button"
+            onClick={() => setExploring(true)}
+            aria-label="Explore the picture"
+            className={`${pressable} group mx-2 mb-2 flex flex-none flex-col text-left active:scale-[0.99] sm:min-h-0 sm:flex-1`}
+          >
+            <span className="demo-night relative block h-[136px] w-full overflow-hidden rounded-lg sm:h-auto sm:min-h-0 sm:flex-1">
+              {/* Rests while the explorer covers it */}
+              {!exploring && <Picture view={view} solved={solved} />}
+              <span className="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-md bg-white/15 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur-sm transition-colors group-hover:bg-white/30">
+                <Maximize2 className="h-2.5 w-2.5" aria-hidden="true" />
+                Explore
+              </span>
+            </span>
+            <span className="mt-1.5 flex min-h-[1.5em] w-full items-baseline justify-between gap-2 whitespace-nowrap px-0.5 text-[12px] text-slate-600 sm:text-[11px]">
+              <span>{caption}</span>
+              <span className="font-semibold tabular-nums text-slate-900">{result}</span>
+            </span>
+          </button>
         </div>
 
         {/* The conversation */}
@@ -326,15 +208,15 @@ export default function TeacherLessonPreview({ onHome, onResults }: { onHome: ()
             ref={chatRef}
             className="scrollbar-hide min-h-0 flex-1 space-y-2.5 overflow-y-auto px-2.5 py-2.5 text-[13px] leading-[1.5] sm:space-y-3.5 sm:px-4 sm:py-3.5 sm:text-[13px]"
           >
-            {MESSAGES.slice(0, state.shown).map((message, index) =>
+            {lines.slice(0, state.shown).map((message, index) =>
               message.from === 'student' ? (
                 <StudentMessage key={`${run}-${index}`} text={message.text} />
               ) : (
                 <TutorMessage key={`${run}-${index}`} parts={message.parts}>
-                  {index === QUESTION && (
+                  {index === question && (
                     <div className="demo-rise mt-1.5 sm:mt-2" style={{ animationDelay: '450ms' }}>
                       <div className="flex flex-wrap gap-1.5 sm:gap-2">
-                        {ANSWERS.map((option) => {
+                        {answers.map(({ text: option }) => {
                           const chosen = answer === option
                           return (
                             <button
@@ -359,7 +241,7 @@ export default function TeacherLessonPreview({ onHome, onResults }: { onHome: ()
                         })}
                       </div>
                       <p aria-live="polite" className="mt-1.5 min-h-[3em] text-slate-600">
-                        {answer ? FEEDBACK[answer] : 'Pick an answer'}
+                        {chosenAnswer?.feedback ?? 'Pick an answer'}
                       </p>
                     </div>
                   )}
@@ -370,8 +252,8 @@ export default function TeacherLessonPreview({ onHome, onResults }: { onHome: ()
 
             {asked.map((question, n) => (
               <Fragment key={question}>
-                <StudentMessage text={FOLLOW_UPS[question].ask} />
-                {n < replied && <TutorMessage parts={FOLLOW_UPS[question].reply} />}
+                <StudentMessage text={followUps[question].ask} />
+                {n < replied && <TutorMessage parts={followUps[question].reply} />}
               </Fragment>
             ))}
             {waiting && <Thinking />}
@@ -379,7 +261,7 @@ export default function TeacherLessonPreview({ onHome, onResults }: { onHome: ()
             {offering && (
               <div className="demo-rise flex flex-col items-end gap-1 sm:gap-1.5">
                 <span className="text-[12px] text-slate-500 sm:text-[11px]">{asked.length ? 'Ask another' : 'Now you ask'}</span>
-                {FOLLOW_UPS.map(
+                {followUps.map(
                   ({ ask }, question) =>
                     !asked.includes(question) && (
                       <button
@@ -456,7 +338,7 @@ export default function TeacherLessonPreview({ onHome, onResults }: { onHome: ()
 
       {exploring && (
         <div className="demo-rise absolute inset-0 z-20">
-          <GraphExplorer onClose={() => setExploring(false)} />
+          <Explorer onClose={() => setExploring(false)} />
         </div>
       )}
     </div>

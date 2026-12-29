@@ -30,44 +30,17 @@ export function Frac({ top, bottom }: { top: React.ReactNode; bottom: React.Reac
   )
 }
 
-/** A tall sign with small limits beside it, for integrals and brackets. */
-function WithLimits({ sign, from, to, slant }: { sign: React.ReactNode; from: string; to: string; slant?: boolean }) {
+/** An integral sign with its limits. */
+export function Integral({ from, to }: { from: string; to: string }) {
   return (
     <span className="inline-flex items-center align-middle">
-      {sign}
+      <span className="text-[1.05em] leading-[2.1]" style={{ fontFamily: 'KaTeX_Size2, Georgia, serif' }}>∫</span>
       <span className="flex flex-col justify-between self-stretch py-[0.1em] text-[0.65em] leading-none">
-        {/* An integral sign leans right, so its top limit sits further out */}
-        <span className={slant ? 'pl-[0.75em]' : ''}>{to}</span>
+        {/* The sign leans right, so its top limit sits further out */}
+        <span className="pl-[0.75em]">{to}</span>
         <span>{from}</span>
       </span>
     </span>
-  )
-}
-
-export function Integral({ from, to }: { from: string; to: string }) {
-  return (
-    <WithLimits
-      slant
-      from={from}
-      to={to}
-      sign={<span className="text-[1.05em] leading-[2.1]" style={{ fontFamily: 'KaTeX_Size2, Georgia, serif' }}>∫</span>}
-    />
-  )
-}
-
-export function Evaluated({ children, from, to }: { children: React.ReactNode; from: string; to: string }) {
-  return (
-    <WithLimits
-      from={from}
-      to={to}
-      sign={
-        <>
-          <span style={{ fontFamily: 'KaTeX_Size2, Georgia, serif' }}>[</span>
-          {children}
-          <span style={{ fontFamily: 'KaTeX_Size2, Georgia, serif' }}>]</span>
-        </>
-      }
-    />
   )
 }
 
@@ -130,7 +103,6 @@ export function AppBar({ title, user, badge, onHome }: { title?: string; user?: 
 
 export const TEACHER = 'Ms. Achieng'
 export const JOIN_CODE = '7C4E9A'
-export const CLASS_NAME = 'Calculus: Area and Integrals'
 
 export type TeacherTab = 'Activities' | 'Fine-Tuning' | 'Analytics'
 const TEACHER_TABS: TeacherTab[] = ['Activities', 'Fine-Tuning', 'Analytics']

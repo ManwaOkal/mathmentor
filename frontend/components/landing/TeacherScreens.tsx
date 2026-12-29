@@ -4,12 +4,14 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, BookOpen, Brain, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, FileText, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react'
 import { MAX_PLAN_STEPS, toPlanSteps } from '@/lib/lesson'
 import { AppBar, Caret, fieldBox, JOIN_CODE, pressable, Screen, smallField, TEACHER, TeacherTabs, useScreens, type TeacherTab } from './demoUi'
-import { averageOf, MOMENTS, resultsFor, ROOMS, STUDENTS, type Activity, type Room, type Student } from './teacherDemoData'
+import LessonPlayer from './LessonPlayer'
+import { SOLIDS_LESSON } from './lessons/solids'
+import { averageOf, MOMENTS, resultsFor, ROOMS, STUDENTS, STYLES, type Activity, type Room, type Student, type Style } from './teacherDemoData'
 import { typeText, useDemoPlayer, type Frame } from './useDemoPlayer'
 
 /**
  * The teacher demo: a small working copy of the teacher's side of the app,
- * with the lesson that the student demo plays. Each device opens on its own
+ * and the lesson that comes out of it. Each device opens on its own
  * screen, and the buttons lead to the others.
  */
 
@@ -37,7 +39,7 @@ function Classrooms({ created, onHome, onOpen }: { created: boolean; onHome: () 
   const { ref, state, jumpTo } = useDemoPlayer(CLASSROOM_FRAMES, { finished: created })
   return (
     <div ref={ref} className="h-full">
-      <Screen label="A teacher creates a calculus classroom and gets a join code to share">
+      <Screen label="A teacher creates a classroom and gets a join code to share">
         <AppBar user={TEACHER} onHome={onHome} />
         <div className="space-y-3 px-3.5 py-4 sm:px-12 sm:py-6">
           <div className="flex items-start justify-between gap-2">
@@ -165,7 +167,7 @@ function ActivityDetails({
   const canGoOn = notesReady || (source === 'general' && form.field === -1)
   return (
     <div ref={ref} className="h-full">
-      <Screen label="A teacher writes a calculus activity and uploads their own notes for it">
+      <Screen label="A teacher writes an activity and uploads their own notes for it">
         <AppBar title={room.name} user={TEACHER} onHome={onHome} />
         <div className="flex min-h-0 flex-1 flex-col gap-3 p-3.5 sm:grid sm:grid-cols-[1.25fr_1fr] sm:gap-5 sm:p-5">
           <div className="min-w-0 space-y-2.5">
@@ -233,15 +235,9 @@ function ActivityDetails({
 }
 
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced']
-const STYLES = [
-  { name: 'Guided', sounds: '“Let’s work out the first strip together. It goes from 0 to 1, so it is 1 wide. Next we need its height.”' },
-  { name: 'Socratic', sounds: '“How could you estimate this area using shapes you already know?”' },
-  { name: 'Direct', sounds: '“To find the area, split it into strips, work out each one, then add them up. Here is the first.”' },
-  { name: 'Discovery', sounds: '“Here is the curve. Try to find the area any way you like, and tell me what you notice.”' },
-]
 
 /** A row of choices where one is always picked. */
-function Choices({ label, options, value, onPick }: { label: string; options: string[]; value: string; onPick: (option: string) => void }) {
+function Choices<Option extends string>({ label, options, value, onPick }: { label: string; options: readonly Option[]; value: Option; onPick: (option: Option) => void }) {
   return (
     <div role="group" aria-label={label}>
       <div className="mb-1 text-[12px] font-medium text-slate-900 sm:text-[11px]">{label}</div>
@@ -280,7 +276,7 @@ function ActivitySettings({
   onCreate: (level: string) => void
 }) {
   const [level, setLevel] = useState(room.activities[0].level)
-  const [style, setStyle] = useState(STYLES[0].name)
+  const [style, setStyle] = useState<Style>(STYLES[0])
   const [creating, setCreating] = useState(false)
   const finish = useRef(onCreate)
   finish.current = onCreate
@@ -309,12 +305,12 @@ function ActivitySettings({
         </div>
         <Choices label="Difficulty" options={LEVELS} value={level} onPick={setLevel} />
         <div>
-          <Choices label="Teaching Style" options={STYLES.map(({ name }) => name)} value={style} onPick={setStyle} />
+          <Choices label="Teaching Style" options={STYLES} value={style} onPick={setStyle} />
           {/* How the tutor would open the same lesson in the chosen style */}
           <div className={`${card} mt-3 flex gap-2.5 p-3 text-[12px] leading-[1.45] sm:mt-2.5 sm:text-[11px]`}>
             <TutorAvatar />
             <p key={style} aria-live="polite" className="demo-rise min-h-[2.9em] flex-1 text-slate-900">
-              {STYLES.find(({ name }) => name === style)?.sounds}
+              {room.openings[style]}
             </p>
           </div>
         </div>
@@ -465,7 +461,7 @@ function Activities({
   onDelete: (activity: Activity) => void
 }) {
   return (
-    <Screen label="A teacher's list of calculus activities, each with edit and delete buttons">
+    <Screen label="A teacher's list of activities, each with edit and delete buttons">
       <AppBar title={room.name} user={TEACHER} onHome={onHome} />
       <TeacherTabs active="Activities" code={room.code} onSelect={onTab} />
       <div className="space-y-2.5 p-3.5 sm:space-y-2 sm:px-6 sm:py-3">
@@ -690,7 +686,7 @@ function StudentProgress({ room, student, onHome, onTab, onBack }: Nav & { stude
   ]
   return (
     <div ref={ref} className="h-full">
-      <Screen label={`${student.name}'s scores and feedback across three calculus activities`}>
+      <Screen label={`${student.name}'s scores and feedback across three activities`}>
         <AppBar title={room.name} user={TEACHER} onHome={onHome} />
         <TeacherTabs active="Analytics" code={room.code} onSelect={onTab} />
         <div className="space-y-2.5 p-3.5 sm:space-y-2 sm:px-6 sm:py-3">
@@ -851,7 +847,7 @@ function Analytics({ room, onHome, onTab, onStudent }: Nav & { onStudent: (stude
 
 /* ---------- The app ---------- */
 
-type TeacherScreen = 'classrooms' | 'create' | 'edit' | 'activities' | 'fine-tuning' | 'progress' | 'analytics'
+type TeacherScreen = 'classrooms' | 'lesson' | 'create' | 'edit' | 'activities' | 'fine-tuning' | 'progress' | 'analytics'
 
 const TAB_SCREENS: Record<TeacherTab, TeacherScreen> = {
   Activities: 'activities',
@@ -925,6 +921,7 @@ export default function TeacherDemo({ start }: { start: TeacherScreen }) {
           onDelete={({ id }) => setDeleted([...deleted, id])}
         />
       )}
+      {screen === 'lesson' && <LessonPlayer lesson={SOLIDS_LESSON} onHome={nav.onHome} onResults={() => openStudent(STUDENTS[0])} />}
       {screen === 'fine-tuning' && <FineTuning {...nav} />}
       {screen === 'analytics' && <Analytics {...nav} onStudent={openStudent} />}
       {screen === 'progress' && <StudentProgress key={student.name} {...nav} student={student} onBack={() => go('analytics')} />}
