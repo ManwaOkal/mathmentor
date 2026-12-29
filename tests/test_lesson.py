@@ -129,7 +129,7 @@ def test_diagrams_that_cannot_be_drawn_are_dropped(diagram):
 def test_a_lost_student_gets_a_picture_and_the_basics():
     for plan in (PLAN, None):
         told = lesson_instructions(plan, 0)
-        assert 'IF THE STUDENT IS LOST' in told and 'always when the student asks for a picture' in told
+        assert 'IF THE STUDENT IS LOST' in told and 'most replies need none' in told and 'when the student asks for a picture' in told
 
 
 def test_a_point_can_ride_along_the_curve():
