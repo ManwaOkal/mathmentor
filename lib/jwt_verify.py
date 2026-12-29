@@ -1,61 +1,65 @@
 """
-JWT verification for Supabase tokens
+Checks that a sign-in token is genuine, by asking Supabase who it belongs to.
 """
 import os
-import jwt
-from typing import Optional, Dict, Any
+import re
+import time
+from typing import Any, Dict, Optional, Tuple
+
+import httpx
+from fastapi import HTTPException
+
+# A page sends several requests at once, so remember each token briefly
+REMEMBER_SECONDS = 60
+MAX_REMEMBERED = 5000
+_remembered: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+
 
 def verify_supabase_token(token: str) -> Optional[Dict[str, Any]]:
     """
-    Verify Supabase JWT token and extract user information.
+    Find out who a sign-in token belongs to.
     
     Args:
-        token: JWT token string from Supabase Auth
+        token: Access token from Supabase Auth
         
     Returns:
-        Dict with user_id and user_metadata, or None if invalid
+        Dict with id, email, user_metadata and role, or None if the token is not genuine or has expired
+        
+    Raises:
+        HTTPException: 503 if Supabase could not be asked. The user may well be signed in.
     """
-    if not token or not isinstance(token, str):
-        print("JWT Verify: Token is empty or not a string")
+    if not isinstance(token, str) or not re.fullmatch(r'[\w-]+\.[\w-]+\.[\w-]+', token, re.ASCII):
         return None
     
-    # Check if token has the correct JWT format (3 parts separated by dots)
-    token_parts = token.split('.')
-    if len(token_parts) != 3:
-        print(f"JWT Verify: Invalid token format: expected 3 parts, got {len(token_parts)}. Token preview: {token[:50]}...")
-        return None
+    now = time.time()
+    until, user_info = _remembered.get(token, (0, None))
+    if until > now:
+        return user_info
     
     try:
-        # Try to decode JWT without verification first to extract claims
-        # In production, you should verify the signature with SUPABASE_JWT_SECRET
-        unverified = jwt.decode(token, options={"verify_signature": False})
-        
-        user_id = unverified.get("sub")
-        if not user_id:
-            print("JWT Verify: Token missing 'sub' claim. Claims:", list(unverified.keys()))
+        response = httpx.get(
+            f"{os.environ['SUPABASE_URL'].rstrip('/')}/auth/v1/user",
+            headers={'apikey': os.environ['SUPABASE_SERVICE_ROLE_KEY'], 'Authorization': f'Bearer {token}'},
+            timeout=10
+        )
+        if response.status_code in (401, 403, 404):
+            # Our own key being refused looks similar, so leave a trace of the reason
+            print(f"Sign-in refused by Supabase ({response.status_code}): {response.text[:200]}")
             return None
-        
-        user_metadata = unverified.get("user_metadata", {})
-        role = user_metadata.get("role", "student")
-        
-        print(f"JWT Verify: Successfully verified token for user {user_id} with role {role}")
-        
-        return {
-            "id": user_id,
-            "email": unverified.get("email"),
-            "user_metadata": user_metadata,
-            "role": role
+        response.raise_for_status()
+        user = response.json()
+        user_metadata = user.get('user_metadata') or {}
+        user_info = {
+            'id': user['id'],
+            'email': user.get('email'),
+            'user_metadata': user_metadata,
+            'role': str(user_metadata.get('role') or 'student')
         }
-            
-    except jwt.ExpiredSignatureError:
-        print("JWT Verify: Token expired")
-        return None
-    except jwt.InvalidTokenError as e:
-        print(f"JWT Verify: Invalid token: {e}")
-        return None
-    except Exception as e:
-        print(f"JWT Verify: Error verifying token: {e}")
-        import traceback
-        print(f"JWT Verify: Traceback: {traceback.format_exc()}")
-        return None
-
+    except (httpx.HTTPError, KeyError, ValueError) as error:
+        print(f"Could not check a sign-in with Supabase: {type(error).__name__}: {error}")
+        raise HTTPException(status_code=503, detail="We couldn't check your sign-in just now. Please try again.")
+    
+    if len(_remembered) >= MAX_REMEMBERED:
+        _remembered.clear()
+    _remembered[token] = (now + REMEMBER_SECONDS, user_info)
+    return user_info

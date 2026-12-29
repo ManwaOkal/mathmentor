@@ -101,7 +101,7 @@ class CreateConversationalActivityRequest(BaseModel):
     document_ids: Optional[List[str]] = None  # List of document IDs to link to activity
     lesson_plan_steps: Optional[List[str]] = None  # The teacher's own plan; drafted from the description if left out
 
-# Helper function to get current teacher (simplified - in production, verify JWT)
+# Helper function to get current teacher
 async def get_current_teacher(authorization: Optional[str] = Header(None)):
     """Get current teacher user. Extract user ID from JWT token."""
     if not authorization or not authorization.startswith("Bearer "):

@@ -18,6 +18,7 @@ if not os.getenv("OPENAI_API_KEY"):
     print("   Create a .env file with your OpenAI API key.")
 
 # Import after loading env vars
+from lib.jwt_verify import verify_supabase_token
 from tutoring.math_tutor import MathTutor
 from tutoring.progress_tracker import ProgressTracker
 
@@ -174,17 +175,15 @@ class ProgressResponse(BaseModel):
     concepts: List[dict]
 
 
-# Helper to get user ID from header (simplified - in production, use proper auth)
+# Helper to get user ID from header
 async def get_user_id(authorization: Optional[str] = Header(None)) -> Optional[str]:
     """
-    Extract user ID from authorization header.
-    In production, verify JWT token from Supabase auth.
+    The ID of the signed-in user, or None if the request has no genuine sign-in.
     """
-    if authorization:
-        # Simplified - in production, decode and verify JWT
-        # For now, assume format: "Bearer {user_id}"
-        if authorization.startswith("Bearer "):
-            return authorization.replace("Bearer ", "")
+    if authorization and authorization.startswith("Bearer "):
+        user_info = verify_supabase_token(authorization.replace("Bearer ", ""))
+        if user_info:
+            return user_info["id"]
     return None
 
 

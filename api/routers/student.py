@@ -79,7 +79,7 @@ async def get_current_student(authorization: Optional[str] = Header(None)):
     
     token = authorization.replace("Bearer ", "")
     
-    # Try to verify Supabase JWT token
+    # Only accept a token that Supabase says is genuine
     from lib.jwt_verify import verify_supabase_token
     user_info = verify_supabase_token(token)
     
@@ -89,13 +89,6 @@ async def get_current_student(authorization: Optional[str] = Header(None)):
         role = user_info.get("role", "student")
         
         return {"id": user_id, "role": role.lower(), "email": user_info.get("email")}
-    
-    # Fallback: if token verification fails, check if it's a UUID (backward compatibility)
-    import re
-    uuid_pattern = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', re.IGNORECASE)
-    if uuid_pattern.match(token):
-        # Legacy support: assume UUID means student for now
-        return {"id": token, "role": "student"}
     
     raise HTTPException(status_code=401, detail="Invalid or expired authentication token")
 
