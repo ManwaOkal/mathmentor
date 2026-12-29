@@ -42,6 +42,8 @@ def supabase(monkeypatch):
         REAL_STUDENT: {'id': STUDENT_ID, 'email': 's@example.com', 'app_metadata': {'provider': 'email'}, 'user_metadata': {'role': 'teacher'}},
     }
 
+    state['users'] = users
+
     def answer(request):
         assert str(request.url) == 'https://project.example/auth/v1/user' and request.headers['apikey'] == 'server key'
         sent = request.headers['authorization'].removeprefix('Bearer ')
@@ -78,6 +80,11 @@ def test_real_sign_ins_work(supabase, site):
     assert site('/teacher', REAL_TEACHER).json() == {'id': TEACHER_ID, 'role': 'teacher'}
     assert site('/student', REAL_STUDENT).json() == {'id': STUDENT_ID, 'role': 'student', 'email': 's@example.com'}
     assert site('/teacher', REAL_STUDENT).status_code == 403
+
+
+def test_the_site_administrator_can_teach_too(supabase, site):
+    supabase['users'][REAL_TEACHER]['app_metadata'] = {'role': 'admin'}
+    assert site('/teacher', REAL_TEACHER).json() == {'id': TEACHER_ID, 'role': 'teacher'}
 
 
 @pytest.mark.parametrize('sent', FORGED)

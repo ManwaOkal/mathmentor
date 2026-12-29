@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
-import { Send, Loader2, ArrowLeft, Brain, Clock, User, CheckCircle2, Home } from 'lucide-react'
+import { Send, Loader2, ArrowLeft, Brain, Clock, User, CheckCircle2 } from 'lucide-react'
 import { StudentActivity as StudentActivityType } from '@/lib/auth/types'
 import { api } from '@/lib/api'
 import dynamic from 'next/dynamic'
@@ -12,6 +12,7 @@ import { formatTime } from '@/lib/progressReport'
 import { revealTime } from '@/lib/rehypeRevealWords'
 import { useActiveTime } from '@/lib/useActiveTime'
 import Navbar from '../Navbar'
+import HomeButton from '@/components/HomeButton'
 import Exponents from './Exponents'
 import FunctionGraph from './FunctionGraph'
 import { LessonPlanBar, LessonPlanPanel } from './LessonPlanPanel'
@@ -564,15 +565,9 @@ You've shown excellent mathematical thinking throughout this activity. Keep up t
       {/* Navigation Bar - matching student landing page */}
       <Navbar
         className="flex-shrink-0"
+        showMenu={false}
         leftContent={
-          <button
-            onClick={() => router.push('/student')}
-            className="inline-flex items-center gap-2 px-3 py-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-all duration-200 flex-shrink-0 group"
-            aria-label="Back to dashboard"
-          >
-            <Home className="w-4 h-4 transition-transform group-hover:scale-110" />
-            <span className="text-sm font-medium">Home</span>
-          </button>
+          <HomeButton onClick={() => router.push('/student')} />
         }
         centerContent={
           <div className="min-w-0 flex-1 text-center">

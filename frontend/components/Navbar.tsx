@@ -6,9 +6,10 @@ import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { Menu, X } from 'lucide-react'
 import { useAuth } from '@/lib/auth/useAuth'
+import { useAccountMenu } from '@/lib/auth/useAccountMenu'
 
 // These pages have their own way to sign in, and no sign-in window for the menu to open
-const OWN_SIGN_IN = ['/login', '/reset-password', '/school', '/school/join']
+const OWN_SIGN_IN = ['/login', '/reset-password', '/school/join']
 
 interface NavbarProps {
   leftContent?: ReactNode
@@ -16,6 +17,8 @@ interface NavbarProps {
   rightContent?: ReactNode
   className?: string
   compact?: boolean
+  /** Off where the page has no room for it, such as a lesson */
+  showMenu?: boolean
 }
 
 export default function Navbar({ 
@@ -23,11 +26,15 @@ export default function Navbar({
   centerContent, 
   rightContent,
   className = '',
-  compact = false
+  compact = false,
+  showMenu = true
 }: NavbarProps) {
   const pathname = usePathname()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const { user, loading } = useAuth()
+  const { user, profile, loading } = useAuth()
+  const accountMenu = useAccountMenu()
+  // The app's own pages have a way home in place of the site's links
+  const hasMenu = showMenu && (!leftContent || accountMenu.length > 0)
   const showSignIn = !user && !loading && !OWN_SIGN_IN.includes(pathname)
 
   return (
@@ -40,25 +47,12 @@ export default function Navbar({
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full animate-shine pointer-events-none"></div>
       
       <div className="relative flex items-center justify-between w-full gap-2 sm:gap-4" style={{ height: compact ? '4rem' : '6rem' }}>
-        {/* Left: Menu button (small screens), logo and navigation links */}
+        {/* Left: Logo and navigation links */}
         <div className="flex items-center flex-shrink-0 min-w-0 pl-3 sm:pl-6 lg:pl-8">
           {leftContent ? (
             <div>{leftContent}</div>
           ) : (
             <>
-              <button
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="md:hidden p-2 mr-1 rounded-lg text-slate-700 hover:bg-slate-100 transition-colors"
-                aria-label="Toggle menu"
-                aria-expanded={mobileMenuOpen}
-              >
-                {mobileMenuOpen ? (
-                  <X className="w-6 h-6" />
-                ) : (
-                  <Menu className="w-6 h-6" />
-                )}
-              </button>
-
               {/* Logo */}
               <Link href="/" className="mr-4 sm:mr-6 flex-shrink-0 flex items-center">
                 <Image
@@ -122,38 +116,56 @@ export default function Navbar({
           </div>
         )}
 
-        {/* Right: Custom content. Rendered once, because each copy of Auth would open its own sign-in window. */}
+        {/* Right: Custom content and, on small screens, the menu button. The content is rendered once, because each copy of Auth would open its own sign-in window. */}
         <div className="flex items-center justify-end flex-shrink-0 min-w-0 pr-3 sm:pr-6 lg:pr-8 overflow-visible">
           {rightContent}
+          {hasMenu && (
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="md:hidden p-2 ml-1 rounded-lg text-slate-700 hover:bg-slate-100 transition-colors"
+              aria-label="Menu"
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? (
+                <X className="w-6 h-6" />
+              ) : (
+                <Menu className="w-6 h-6" />
+              )}
+            </button>
+          )}
         </div>
       </div>
       
       {/* Mobile Menu */}
-      {mobileMenuOpen && !leftContent && (
+      {mobileMenuOpen && hasMenu && (
         <div className="md:hidden border-t border-slate-200/60 bg-white/95 backdrop-blur-xl">
           <div className="px-4 py-3 space-y-2">
-            <Link
-              href="/teachers"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center px-3 py-2 rounded-lg transition-all duration-200 ${
-                pathname === '/teachers'
-                  ? 'text-slate-900 bg-slate-100 font-semibold'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              <span className="text-sm font-medium">For Teachers</span>
-            </Link>
-            <Link
-              href="/students"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center px-3 py-2 rounded-lg transition-all duration-200 ${
-                pathname === '/students'
-                  ? 'text-slate-900 bg-slate-100 font-semibold'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              <span className="text-sm font-medium">For Students</span>
-            </Link>
+            {!leftContent && (
+              <>
+                <Link
+                  href="/teachers"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`flex items-center px-3 py-2 rounded-lg transition-all duration-200 ${
+                    pathname === '/teachers'
+                      ? 'text-slate-900 bg-slate-100 font-semibold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  }`}
+                >
+                  <span className="text-sm font-medium">For Teachers</span>
+                </Link>
+                <Link
+                  href="/students"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`flex items-center px-3 py-2 rounded-lg transition-all duration-200 ${
+                    pathname === '/students'
+                      ? 'text-slate-900 bg-slate-100 font-semibold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  }`}
+                >
+                  <span className="text-sm font-medium">For Students</span>
+                </Link>
+              </>
+            )}
             {showSignIn && (
               <button
                 onClick={() => {
@@ -165,6 +177,28 @@ export default function Navbar({
               >
                 Sign In
               </button>
+            )}
+            {accountMenu.length > 0 && (
+              <div className={leftContent ? '' : 'pt-3 border-t border-slate-200'}>
+                <div className="px-3 pb-2 [overflow-wrap:anywhere]">
+                  <div className="text-sm font-semibold text-slate-900">{profile?.name}</div>
+                  <div className="text-xs text-slate-500">{user?.email}</div>
+                </div>
+                {accountMenu.map(({ label, icon: Icon, onSelect, disabled }) => (
+                  <button
+                    key={label}
+                    onClick={() => {
+                      setMobileMenuOpen(false)
+                      onSelect()
+                    }}
+                    disabled={disabled}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Icon className="w-4 h-4" />
+                    {label}
+                  </button>
+                ))}
+              </div>
             )}
           </div>
         </div>

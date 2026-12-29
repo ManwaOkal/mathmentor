@@ -13,7 +13,7 @@ interface SchoolCardProps {
   children?: ReactNode
 }
 
-/** The page around each step of setting up or joining a school. */
+/** The page around each step of joining a school. */
 export default function SchoolCard({ title, subtitle, children }: SchoolCardProps) {
   const { user } = useAuth()
   return (

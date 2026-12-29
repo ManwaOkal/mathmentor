@@ -15,6 +15,8 @@ export interface SchoolPerson {
 export interface SchoolInvite {
   invite_id: string
   name: string
+  /** What the person becomes when they use the link */
+  role: 'admin' | 'teacher'
   code: string
   expires_at: string
 }
@@ -29,6 +31,7 @@ export interface AdminSchool {
   role: 'admin'
   user_id: string
   people: SchoolPerson[]
+  grades: SchoolGrade[]
   invites: SchoolInvite[]
 }
 
@@ -37,7 +40,47 @@ export type MySchool =
   | { school: School; role: 'teacher'; admins: { name: string; email: string }[] }
   | AdminSchool
 
+export interface SchoolClass {
+  class_id: string
+  name: string
+  /** Empty when nobody at the school teaches it */
+  teacher_id: string | null
+  teacher_left: boolean
+  /** Comes with the class's first teacher */
+  join_code: string | null
+  students: number
+}
+
+export interface SchoolGrade {
+  grade_id: string
+  name: string
+  classes: SchoolClass[]
+}
+
+/** A school as the site administrator sees it */
+export interface ListedSchool extends School {
+  created_at: string
+  people: number
+  admins: { name: string; email: string }[]
+  invites: Omit<SchoolInvite, 'role'>[]
+}
+
+/** What someone sees when they open an invite link */
+export interface OpenedInvite {
+  school_id: string
+  school_name: string
+  name: string
+  role: 'admin' | 'teacher'
+}
+
 export const inviteLink = (code: string) => `${window.location.origin}/school/join?code=${encodeURIComponent(code)}`
+
+export const dayOf = (time: string) => new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+
+export const inviteMessage = (schoolName: string, invite: SchoolInvite) =>
+  `Hello ${invite.name}, ${
+    invite.role === 'admin' ? `${schoolName} is ready on MathMentor. Use this link to run it and invite your teachers` : `join ${schoolName} on MathMentor as a teacher`
+  }: ${inviteLink(invite.code)}\n\nThe link works once, until ${dayOf(invite.expires_at)}.`
 
 export const countOf = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
@@ -47,6 +90,32 @@ const TECHNICAL = /^(not found|method not allowed|failed to fetch|load failed|ne
 export function requestMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : ''
   return !message || TECHNICAL.test(message) ? "We couldn't reach MathMentor just now. Please try again in a minute." : message
+}
+
+/** Makes one change at a time, then shows things as they now are. */
+export function useChange(reload: () => Promise<void>) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [toast, say] = useState('')
+  const closeToast = useCallback(() => say(''), [])
+
+  const change = async (request: () => Promise<unknown>, done: string) => {
+    setError('')
+    setBusy(true)
+    try {
+      await request()
+      await reload()
+      say(done)
+      return true
+    } catch (problem) {
+      setError(requestMessage(problem))
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return { change, busy, error, toast, say, closeToast }
 }
 
 /** The signed-in person's school. `mine` is null until it has loaded. */

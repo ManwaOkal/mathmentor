@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth/useAuth'
 import { UserRole } from '@/lib/auth/types'
 import Navbar from '@/components/Navbar'
 import Auth from '@/components/Auth'
+import HomeButton from '@/components/HomeButton'
 import { 
   ArrowLeft,
   BookOpen,
@@ -333,26 +334,16 @@ function StudentPageContent() {
       {/* Navigation Bar - matching homepage style */}
       <Navbar
         leftContent={
-          selectedClassroomId ? (
-            <button
-              onClick={() => {
+          <HomeButton
+            onClick={() => {
+              if (selectedClassroomId) {
                 setSelectedClassroomId(null)
                 setActivities([])
-              }}
-              className="inline-flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-all duration-200 flex-shrink-0 group"
-            >
-              <Home className="w-4 h-4 transition-transform group-hover:scale-110" />
-              <span className="text-sm font-medium hidden sm:inline">Home</span>
-            </button>
-          ) : (
-            <button
-              onClick={() => router.push('/')}
-              className="inline-flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-all duration-200 flex-shrink-0 group"
-            >
-              <Home className="w-4 h-4 transition-transform group-hover:scale-110" />
-              <span className="text-sm font-medium hidden sm:inline">Home</span>
-            </button>
-          )
+              } else {
+                router.push('/')
+              }
+            }}
+          />
         }
         centerContent={
           selectedClassroomId && classroomName ? (

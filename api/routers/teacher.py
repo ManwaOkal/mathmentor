@@ -117,8 +117,8 @@ async def get_current_teacher(authorization: Optional[str] = Header(None)):
     if not user_info:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
     
-    # Verify user is a teacher
-    if user_info.get("role") != "teacher":
+    # The site administrator can teach too
+    if user_info.get("role") not in ("teacher", "admin"):
         raise HTTPException(status_code=403, detail="Access denied: Teacher role required")
     
     return {"id": user_info["id"], "role": "teacher"}

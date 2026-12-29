@@ -3,13 +3,15 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
-import { LogIn, LogOut, School, User, ChevronDown } from 'lucide-react'
+import { User, ChevronDown } from 'lucide-react'
 import { useAuth } from '../lib/auth/useAuth'
+import { useAccountMenu } from '../lib/auth/useAccountMenu'
 import { UserRole } from '../lib/auth/types'
 import AccountForm, { ACCOUNT_TITLES, AccountMode } from './AccountForm'
 
 export default function Auth() {
-  const { user, profile, signOut, loading } = useAuth()
+  const { user, profile, loading } = useAuth()
+  const menu = useAccountMenu()
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
 
@@ -39,45 +41,11 @@ export default function Auth() {
     }
   }, [])
   const [mode, setMode] = useState<AccountMode>('signin')
-  const [logoutLoading, setLogoutLoading] = useState(false)
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const [justLoggedIn, setJustLoggedIn] = useState(false)
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, right: 0 })
-
-  const handleLogout = async () => {
-    if (logoutLoading) return // Prevent double-clicks
-    
-    try {
-      setLogoutLoading(true)
-      setDropdownOpen(false)
-      setIsOpen(false)
-      // Sign out
-      await signOut()
-      // Small delay to ensure state is cleared
-      await new Promise(resolve => setTimeout(resolve, 200))
-      // Redirect to homepage with a parameter to prevent auto-login
-      window.location.href = '/?logged_out=true'
-    } catch (err) {
-      // Even if there's an error, try to redirect and clear storage
-      if (typeof window !== 'undefined') {
-        const keysToRemove: string[] = []
-        for (let i = 0; i < localStorage.length; i++) {
-          const key = localStorage.key(i)
-          if (key && (key.startsWith('sb-') || key.includes('supabase'))) {
-            keysToRemove.push(key)
-          }
-        }
-        keysToRemove.forEach(key => localStorage.removeItem(key))
-      }
-      setTimeout(() => {
-        window.location.href = '/?logged_out=true'
-      }, 500)
-    } finally {
-      setLogoutLoading(false)
-    }
-  }
 
   // Redirect after successful login
   useEffect(() => {
@@ -152,23 +120,25 @@ export default function Auth() {
   if (user && profile) {
     return (
       <>
-        <div className="relative inline-block">
+        {/* On small screens, this is in the Navbar menu */}
+        <div className="relative hidden md:inline-block">
           <button
             ref={buttonRef}
             onClick={() => setDropdownOpen(!dropdownOpen)}
-            className="flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-1.5 rounded-lg hover:bg-slate-50 transition-colors group opacity-90 hover:opacity-100"
+            className="flex items-center gap-3 px-3 py-1.5 rounded-lg hover:bg-slate-50 transition-colors group opacity-90 hover:opacity-100"
+            aria-expanded={dropdownOpen}
             style={{ minHeight: '2rem' }}
           >
             {/* User info with integrated badge - reduced prominence */}
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0">
-                <User className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500" />
+              <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0">
+                <User className="w-4 h-4 text-slate-500" />
               </div>
-              <span className="hidden sm:inline text-sm font-medium text-slate-700 max-w-[100px] truncate leading-none">
+              <span className="text-sm font-medium text-slate-700 max-w-[100px] truncate leading-none">
                 {profile.name}
               </span>
             </div>
-            <ChevronDown className={`w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 transition-transform duration-200 flex-shrink-0 ${dropdownOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform duration-200 flex-shrink-0 ${dropdownOpen ? 'rotate-180' : ''}`} />
           </button>
         </div>
 
@@ -176,35 +146,26 @@ export default function Auth() {
         {dropdownOpen && typeof window !== 'undefined' && createPortal(
           <div 
             ref={dropdownRef}
-            className="fixed w-56 bg-white rounded-lg shadow-lg border border-slate-200 py-1 z-[9999]"
+            className="hidden md:block fixed w-56 bg-white rounded-lg shadow-lg border border-slate-200 py-1 z-[9999]"
             style={{ 
               top: `${dropdownPosition.top}px`,
               right: `${dropdownPosition.right}px`
             }}
           >
-            <div className="px-4 py-3 border-b border-slate-100 sm:hidden">
-              <span className="text-sm font-medium text-slate-900">{profile.name}</span>
-            </div>
-            {profile.role === UserRole.TEACHER && (
+            {menu.map(({ label, icon: Icon, onSelect, disabled }) => (
               <button
+                key={label}
                 onClick={() => {
                   setDropdownOpen(false)
-                  router.push('/school')
+                  onSelect()
                 }}
-                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
+                disabled={disabled}
+                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <School className="w-4 h-4" />
-                <span>My school</span>
+                <Icon className="w-4 h-4" />
+                <span>{label}</span>
               </button>
-            )}
-            <button
-              onClick={handleLogout}
-              disabled={logoutLoading}
-              className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <LogOut className="w-4 h-4" />
-              <span>{logoutLoading ? 'Signing out...' : 'Sign out'}</span>
-            </button>
+            ))}
           </div>,
           document.body
         )}

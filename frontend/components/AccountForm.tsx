@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useId, useState } from 'react'
-import Link from 'next/link'
 import { MailCheck } from 'lucide-react'
 import { useAuth } from '@/lib/auth/useAuth'
 import { authMessage } from '@/lib/auth/messages'
@@ -28,7 +27,7 @@ interface AccountFormProps {
   onModeChange: (mode: AccountMode) => void
   onSignedIn?: () => void
   notice?: string
-  /** On the school pages, for people about to set up or join a school */
+  /** For people opening an invite link from a school */
   forSchool?: boolean
   /** Where the link in a confirmation email leads */
   returnTo?: string
@@ -205,10 +204,7 @@ export default function AccountForm({ mode, onModeChange, onSignedIn, notice, fo
           </p>
         )}
         {mode !== 'forgot' && !forSchool && (
-          <p>
-            Teacher? Open the invite link from your school, or{' '}
-            <Link href="/school" className={linkClass}>set up your school</Link>.
-          </p>
+          <p>Teacher? Open the invite link from your school.</p>
         )}
       </div>
     </form>

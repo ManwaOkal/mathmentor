@@ -180,7 +180,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  // Every account starts as a student's. Setting up or joining a school makes it a teacher's (016_schools.sql).
+  // Every account starts as a student's. Joining a school makes it a teacher's (016_schools.sql).
   // The database makes their profile (009_auto_create_user_profile.sql).
   const signUp = async (email: string, password: string, name: string, returnTo = '/login') => {
     const { data, error } = await supabase.auth.signUp({

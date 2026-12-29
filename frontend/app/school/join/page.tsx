@@ -7,7 +7,7 @@ import AccountForm, { AccountMode, submitClass } from '@/components/AccountForm'
 import SchoolCard, { AccountNote, Problem, SchoolLoading } from '@/components/school/SchoolCard'
 import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth/useAuth'
-import { requestMessage, useMySchool } from '@/lib/school'
+import { OpenedInvite, requestMessage, useMySchool } from '@/lib/school'
 
 /** Where a school's invite link leads. */
 function JoinSchool() {
@@ -16,9 +16,12 @@ function JoinSchool() {
   const { user, loading, refreshAccount } = useAuth()
   const { mine, error: mineError, reload } = useMySchool()
   const [mode, setMode] = useState<AccountMode>('signup')
-  const [invite, setInvite] = useState<{ school_name: string; name: string } | null>(null)
+  const [invite, setInvite] = useState<OpenedInvite | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const toRun = invite?.role === 'admin'
+  // Someone who already teaches there can be given a link to run it
+  const promotes = toRun && !!mine?.school && mine.role === 'teacher' && mine.school.school_id === invite.school_id
 
   const loadInvite = useCallback(async () => {
     setError('')
@@ -40,7 +43,7 @@ function JoinSchool() {
     try {
       await api.joinSchool(code)
       await refreshAccount()
-      router.push('/teacher')
+      router.push(toRun ? '/school' : '/teacher')
     } catch (problem) {
       setError(requestMessage(problem))
       setBusy(false)
@@ -48,10 +51,12 @@ function JoinSchool() {
   }
 
   // Opening the link again after joining lands here too
-  if (user && mine?.school && !busy) {
+  if (user && mine?.school && !busy && !promotes) {
     return (
       <SchoolCard title={mine.school.name} subtitle="You already belong to this school">
-        <Link href="/teacher" className={`${submitClass} flex items-center justify-center`}>Go to My Classes</Link>
+        <Link href={mine.role === 'admin' ? '/school' : '/teacher'} className={`${submitClass} flex items-center justify-center`}>
+          {mine.role === 'admin' ? 'Go to My School' : 'Go to My Classes'}
+        </Link>
       </SchoolCard>
     )
   }
@@ -74,11 +79,13 @@ function JoinSchool() {
     )
   }
 
+  const title = `${toRun ? 'Run' : 'Join'} ${invite.school_name}`
+
   if (!user) {
     return (
       <SchoolCard
-        title={mode === 'forgot' ? 'Reset Your Password' : `Join ${invite.school_name}`}
-        subtitle={mode === 'forgot' ? 'After that, open your invite link again' : 'Create your teacher account, or sign in if you have one'}
+        title={mode === 'forgot' ? 'Reset Your Password' : title}
+        subtitle={mode === 'forgot' ? 'After that, open your invite link again' : `Create your ${toRun ? 'administrator' : 'teacher'} account, or sign in if you have one`}
       >
         <AccountForm
           mode={mode}
@@ -92,10 +99,13 @@ function JoinSchool() {
   }
 
   return (
-    <SchoolCard title={`Join ${invite.school_name}`} subtitle="You'll be able to make classes and lessons for your students">
+    <SchoolCard
+      title={title}
+      subtitle={toRun ? "You'll invite the school's teachers, and can teach your own classes too" : "You'll be able to make classes and lessons for your students"}
+    >
       <div className="space-y-5">
         {error && <Problem>{error}</Problem>}
-        <button type="button" onClick={join} disabled={busy} className={submitClass}>{busy ? 'Please wait...' : 'Join as a Teacher'}</button>
+        <button type="button" onClick={join} disabled={busy} className={submitClass}>{busy ? 'Please wait...' : toRun ? 'Become Administrator' : 'Join as a Teacher'}</button>
         <AccountNote isStudent={!!mine && !mine.school && mine.is_student} />
       </div>
     </SchoolCard>

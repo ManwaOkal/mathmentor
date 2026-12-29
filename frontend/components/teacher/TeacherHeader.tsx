@@ -1,9 +1,9 @@
 'use client'
 
 import { Classroom } from '@/lib/auth/types'
-import { Home } from 'lucide-react'
 import Navbar from '@/components/Navbar'
 import Auth from '@/components/Auth'
+import HomeButton from '@/components/HomeButton'
 import { useRouter } from 'next/navigation'
 
 interface TeacherHeaderProps {
@@ -39,13 +39,7 @@ export function TeacherHeader({ classroom, activeSection, onHomeClick }: Teacher
       <Navbar
         compact={true}
         leftContent={
-          <button
-            onClick={handleHomeClick}
-            className="inline-flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-all duration-200 flex-shrink-0 group"
-          >
-            <Home className="w-4 h-4 transition-transform group-hover:scale-110" />
-            <span className="text-sm font-medium hidden sm:inline">Home</span>
-          </button>
+          <HomeButton onClick={handleHomeClick} />
         }
         centerContent={
           classroom ? (

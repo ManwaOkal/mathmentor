@@ -24,12 +24,13 @@ from tutoring.progress_tracker import ProgressTracker
 
 # Import new routers
 try:
-    from api.routers import teacher, student, school
+    from api.routers import teacher, student, school, admin
 except ImportError:
     # Handle case where routers don't exist yet
     teacher = None
     student = None
     school = None
+    admin = None
 
 app = FastAPI(
     title="MathMentor API",
@@ -44,6 +45,8 @@ if student:
     app.include_router(student.router)
 if school:
     app.include_router(school.router)
+if admin:
+    app.include_router(admin.router)
 
 # Add response compression
 from fastapi.middleware.gzip import GZipMiddleware

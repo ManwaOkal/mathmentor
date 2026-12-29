@@ -4,7 +4,7 @@
 
 import type { ClassProgress } from './progressReport'
 import type { LessonExtras, LessonPlan } from './lesson'
-import type { MySchool } from './school'
+import type { ListedSchool, MySchool, OpenedInvite } from './school'
 
 const DEFAULT_LOCAL_API_URL = 'http://localhost:8000'
 const DEFAULT_PRODUCTION_API_URL = 'https://mathmentor-api.onrender.com'
@@ -1436,10 +1436,6 @@ class ApiClient {
     return this.request<MySchool>('/api/school')
   }
 
-  async createSchool(name: string): Promise<{ school_id: string }> {
-    return this.request('/api/school', { method: 'POST', body: JSON.stringify({ name }) })
-  }
-
   async inviteTeacher(name: string): Promise<{ invite_id: string; code: string }> {
     return this.request('/api/school/invites', { method: 'POST', body: JSON.stringify({ name }) })
   }
@@ -1448,7 +1444,7 @@ class ApiClient {
     return this.request(`/api/school/invites/${inviteId}`, { method: 'DELETE' })
   }
 
-  async getInvite(code: string): Promise<{ school_name: string; name: string }> {
+  async getInvite(code: string): Promise<OpenedInvite> {
     return this.request(`/api/school/invites/${encodeURIComponent(code)}`)
   }
 
@@ -1462,6 +1458,48 @@ class ApiClient {
 
   async removeFromSchool(userId: string): Promise<unknown> {
     return this.request(`/api/school/members/${userId}`, { method: 'DELETE' })
+  }
+
+  async createGrade(name: string): Promise<unknown> {
+    return this.request('/api/school/grades', { method: 'POST', body: JSON.stringify({ name }) })
+  }
+
+  async deleteGrade(gradeId: string): Promise<unknown> {
+    return this.request(`/api/school/grades/${gradeId}`, { method: 'DELETE' })
+  }
+
+  async createClasses(gradeId: string, names: string[]): Promise<unknown> {
+    return this.request('/api/school/classes', { method: 'POST', body: JSON.stringify({ grade_id: gradeId, names }) })
+  }
+
+  async setClassTeacher(classId: string, userId: string): Promise<unknown> {
+    return this.request(`/api/school/classes/${classId}/teacher`, { method: 'PUT', body: JSON.stringify({ user_id: userId }) })
+  }
+
+  async deleteClass(classId: string): Promise<unknown> {
+    return this.request(`/api/school/classes/${classId}`, { method: 'DELETE' })
+  }
+
+  // For the site administrator only
+
+  async getSchools(): Promise<ListedSchool[]> {
+    return this.request('/api/admin/schools')
+  }
+
+  async createSchool(name: string, adminName: string): Promise<unknown> {
+    return this.request('/api/admin/schools', { method: 'POST', body: JSON.stringify({ name, admin_name: adminName }) })
+  }
+
+  async deleteSchool(schoolId: string): Promise<unknown> {
+    return this.request(`/api/admin/schools/${schoolId}`, { method: 'DELETE' })
+  }
+
+  async inviteAdministrator(schoolId: string, name: string): Promise<unknown> {
+    return this.request(`/api/admin/schools/${schoolId}/invites`, { method: 'POST', body: JSON.stringify({ name }) })
+  }
+
+  async cancelAdministratorInvite(inviteId: string): Promise<unknown> {
+    return this.request(`/api/admin/invites/${inviteId}`, { method: 'DELETE' })
   }
 
   // ============================================================================

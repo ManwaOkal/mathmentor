@@ -1,19 +1,17 @@
 'use client'
 
-import { useCallback, useId, useState } from 'react'
-import Link from 'next/link'
-import { Copy, Home } from 'lucide-react'
+import { useId, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import Navbar from '@/components/Navbar'
 import Auth from '@/components/Auth'
+import HomeButton from '@/components/HomeButton'
 import Toast from '@/components/Toast'
 import { inputClass } from '@/components/AccountForm'
+import GradeList from './GradeList'
+import InviteList, { AdministratorTag, dangerButton, plainButton } from './InviteList'
 import { Problem } from './SchoolCard'
 import { api } from '@/lib/api'
-import { AdminSchool, SchoolInvite, SchoolPerson, countOf, inviteLink, requestMessage } from '@/lib/school'
-
-const smallButton = 'px-3 py-2 text-sm font-medium rounded-lg border transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
-const plainButton = `${smallButton} border-slate-200 text-slate-700 hover:bg-slate-50`
-const dayOf = (time: string) => new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+import { AdminSchool, SchoolPerson, countOf, useChange } from '@/lib/school'
 
 interface SchoolDashboardProps {
   mine: AdminSchool
@@ -24,45 +22,16 @@ interface SchoolDashboardProps {
 /** Where a school's administrators invite teachers and see who has joined. */
 export default function SchoolDashboard({ mine, reload, reloadError }: SchoolDashboardProps) {
   const id = useId()
+  const router = useRouter()
   const [name, setName] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const [removing, setRemoving] = useState<string | null>(null)
-  const [toast, setToast] = useState('')
-  const closeToast = useCallback(() => setToast(''), [])
-
-  /** Makes one change, then shows the school as it now is. */
-  const change = async (request: () => Promise<unknown>, done: string) => {
-    setError('')
-    setBusy(true)
-    try {
-      await request()
-      await reload()
-      setToast(done)
-      return true
-    } catch (problem) {
-      setError(requestMessage(problem))
-      return false
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { change, busy, error, toast, say, closeToast } = useChange(reload)
 
   const invite = async (event: React.FormEvent) => {
     event.preventDefault()
     const teacher = name.trim()
     if (!teacher) return
-    if (await change(() => api.inviteTeacher(teacher), `Invite ready. Copy the link and send it to ${teacher}.`)) setName('')
-  }
-
-  const copy = async (open: SchoolInvite) => {
-    const link = inviteLink(open.code)
-    try {
-      await navigator.clipboard.writeText(link)
-      setToast(`Link copied. Send it to ${open.name}.`)
-    } catch {
-      window.prompt('Copy this link:', link)
-    }
+    if (await change(() => api.inviteTeacher(teacher), `Invite ready. Send the link to ${teacher}.`)) setName('')
   }
 
   const remove = async (person: SchoolPerson) => {
@@ -74,26 +43,21 @@ export default function SchoolDashboard({ mine, reload, reloadError }: SchoolDas
     <div className="min-h-screen bg-slate-50">
       <Navbar
         compact
-        leftContent={
-          <Link href="/teacher" className="inline-flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors">
-            <Home className="w-4 h-4" />
-            My Classes
-          </Link>
-        }
+        leftContent={<HomeButton label="My Classes" onClick={() => router.push('/teacher')} />}
         rightContent={<Auth />}
       />
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8 sm:space-y-10">
         <header>
           <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight [overflow-wrap:anywhere]">{mine.school.name}</h1>
-          <p className="mt-2 text-slate-600">Invite your teachers here. Each one makes their own classes and gives students a class code.</p>
+          <p className="mt-2 text-slate-600">Invite your teachers, list your classes and choose who teaches each one. Teachers can add classes of their own too.</p>
         </header>
 
         {(error || reloadError) && <Problem>{error || reloadError}</Problem>}
 
         <section aria-labelledby={`${id}-invite`} className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
           <h2 id={`${id}-invite`} className="text-lg font-semibold text-slate-900">Invite a teacher</h2>
-          <p className="mt-1 text-sm text-slate-600">You&apos;ll get a link to send them yourself. It works once, for 14 days.</p>
+          <p className="mt-1 text-sm text-slate-600">You&apos;ll get a link to send them on WhatsApp or by email. It works once, for 14 days.</p>
           <form onSubmit={invite} className="mt-4 flex flex-col sm:flex-row gap-3">
             <label htmlFor={`${id}-name`} className="sr-only">Teacher&apos;s name</label>
             <input id={`${id}-name`} type="text" value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} placeholder="Teacher's name" className={`${inputClass} sm:flex-1`} />
@@ -104,29 +68,19 @@ export default function SchoolDashboard({ mine, reload, reloadError }: SchoolDas
 
           {mine.invites.length > 0 && (
             <div className="mt-6">
-              <h3 className="text-sm font-medium text-slate-700">Waiting to join</h3>
-              <ul className="mt-2 divide-y divide-slate-100 border-t border-slate-100">
-                {mine.invites.map((open) => (
-                  <li key={open.invite_id} className="py-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <div className="flex-1 min-w-[10rem]">
-                      <div className="font-medium text-slate-900 [overflow-wrap:anywhere]">{open.name}</div>
-                      <div className="text-xs text-slate-500">Link works until {dayOf(open.expires_at)}</div>
-                    </div>
-                    <div className="flex gap-2">
-                      <button type="button" onClick={() => copy(open)} aria-label={`Copy link for ${open.name}`} className={`${plainButton} inline-flex items-center gap-2`}>
-                        <Copy className="w-4 h-4" />
-                        Copy link
-                      </button>
-                      <button type="button" disabled={busy} onClick={() => change(() => api.cancelInvite(open.invite_id), `The invite for ${open.name} no longer works.`)} aria-label={`Cancel invite for ${open.name}`} className={plainButton}>
-                        Cancel
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              <h3 className="mb-2 text-sm font-medium text-slate-700">Waiting to join</h3>
+              <InviteList
+                schoolName={mine.school.name}
+                invites={mine.invites}
+                busy={busy}
+                onCancel={(open) => change(() => api.cancelInvite(open.invite_id), `The invite for ${open.name} no longer works.`)}
+                say={say}
+              />
             </div>
           )}
         </section>
+
+        <GradeList grades={mine.grades} people={mine.people} busy={busy} change={change} />
 
         <section aria-labelledby={`${id}-people`} className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
           <h2 id={`${id}-people`} className="text-lg font-semibold text-slate-900">
@@ -140,7 +94,7 @@ export default function SchoolDashboard({ mine, reload, reloadError }: SchoolDas
                     <div className="font-medium text-slate-900 [overflow-wrap:anywhere]">
                       {person.name}
                       {person.user_id === mine.user_id && <span className="font-normal text-slate-500"> (you)</span>}
-                      {person.role === 'admin' && <span className="ml-2 inline-block text-xs font-medium text-slate-700 bg-slate-100 rounded px-2 py-0.5">Administrator</span>}
+                      {person.role === 'admin' && <AdministratorTag />}
                     </div>
                     <div className="text-sm text-slate-500 [overflow-wrap:anywhere]">{person.email}</div>
                     <div className="text-sm text-slate-500">
@@ -172,7 +126,7 @@ export default function SchoolDashboard({ mine, reload, reloadError }: SchoolDas
                       Remove {person.name} from the school? They won&apos;t be able to use their classes any more. The classes and their students&apos; work are kept, and come back if you invite them again.
                     </p>
                     <div className="mt-3 flex gap-2">
-                      <button type="button" disabled={busy} onClick={() => remove(person)} className={`${smallButton} border-red-600 bg-red-600 text-white hover:bg-red-700`}>Remove</button>
+                      <button type="button" disabled={busy} onClick={() => remove(person)} className={dangerButton}>Remove</button>
                       <button type="button" disabled={busy} onClick={() => setRemoving(null)} className={`${plainButton} bg-white`}>Keep</button>
                     </div>
                   </div>
