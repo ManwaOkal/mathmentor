@@ -43,6 +43,14 @@ The `content_chunks` table uses pgvector for similarity search:
 - Embedding dimension: 1536 (OpenAI text-embedding-3-small)
 - Index type: IVFFlat with cosine similarity
 
+## Emails
+
+`email_templates/` keeps a copy of the emails people get. Supabase doesn't read these files: paste a change into
+Dashboard → Authentication → Emails → Templates.
+
+- `reset_password.html` is "Reset password", with the subject "Reset your MathMentor password". Its link opens
+  `/reset-password` on our own site, because spam filters distrust links that lead somewhere other than the sender.
+
 ## Local Development
 
 To run Supabase locally:

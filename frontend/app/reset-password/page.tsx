@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
@@ -10,18 +10,30 @@ import { authMessage } from '@/lib/auth/messages'
 import { emailLink } from '@/lib/supabase'
 import { UserRole } from '@/lib/auth/types'
 
-/** Where the link in a password reset email leads. The link itself signs the person in. */
+/** Where the link in a password reset email leads. */
 export default function ResetPasswordPage() {
   const router = useRouter()
   const id = useId()
-  const { user, profile, loading, updatePassword } = useAuth()
+  const { user, profile, loading, openResetLink, updatePassword } = useAuth()
   const [mode, setMode] = useState<AccountMode>('forgot')
   const [password, setPassword] = useState('')
   const [again, setAgain] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const canChange = emailLink.type === 'recovery' && user
+  // The link is only used up when they save. Some email scanners open links to check them, and would use it first.
+  const [opened, setOpened] = useState(!emailLink.token)
+  const [expired, setExpired] = useState(!!emailLink.error)
+  const canChange = emailLink.type === 'recovery' && !expired && (emailLink.token || user)
+
+  // Opening a newer link in the same tab only changes the part after the #, so the page has to be loaded again
+  useEffect(() => {
+    const onNewLink = () => {
+      if (window.location.hash.includes('token_hash=')) window.location.reload()
+    }
+    window.addEventListener('hashchange', onNewLink)
+    return () => window.removeEventListener('hashchange', onNewLink)
+  }, [])
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -29,6 +41,16 @@ export default function ResetPasswordPage() {
     if (password !== again) return setError(PASSWORDS_DIFFER)
     setError('')
     setBusy(true)
+    if (emailLink.token && !opened) {
+      const { error: problem } = await openResetLink(emailLink.token)
+      if (problem) {
+        if (problem.code === 'otp_expired') setExpired(true)
+        else setError(authMessage(problem))
+        setBusy(false)
+        return
+      }
+      setOpened(true)
+    }
     const { error: problem } = await updatePassword(password)
     if (problem) {
       setError(authMessage(problem))
@@ -54,7 +76,7 @@ export default function ResetPasswordPage() {
                 {error && (
                   <div role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">{error}</div>
                 )}
-                <p className="text-sm text-slate-600 break-words">For {user.email}</p>
+                {opened && user && <p className="text-sm text-slate-600 break-words">For {user.email}</p>}
                 <div>
                   <label htmlFor={`${id}-new`} className="block text-sm font-medium text-slate-700 mb-2">New Password</label>
                   <input id={`${id}-new`} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required className={inputClass} />
@@ -70,7 +92,7 @@ export default function ResetPasswordPage() {
               <AccountForm
                 mode={mode}
                 onModeChange={(next) => (next === 'forgot' ? setMode(next) : router.push('/login'))}
-                notice={emailLink.error ? 'This link has expired or was already used. Enter your email to get a new one.' : undefined}
+                notice={expired ? 'This link has expired or was already used. Enter your email to get a new one.' : undefined}
               />
             )}
           </div>

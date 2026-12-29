@@ -15,6 +15,7 @@ interface AuthContextType {
   sendPasswordReset: (email: string) => Promise<{ error: AuthError | null }>
   resendConfirmation: (email: string, returnTo?: string) => Promise<{ error: AuthError | null }>
   refreshAccount: () => Promise<unknown>
+  openResetLink: (token: string) => Promise<{ error: AuthError | null }>
   updatePassword: (password: string) => Promise<{ error: AuthError | null }>
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>
   signOut: () => Promise<void>
@@ -204,6 +205,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Fetches the account again, for when its role has just changed
   const refreshAccount = () => supabase.auth.refreshSession()
 
+  // Signs in the person a password reset email was sent to. Each link works once.
+  const openResetLink = (token: string) => supabase.auth.verifyOtp({ token_hash: token, type: 'recovery' })
+
   const updatePassword = (password: string) => supabase.auth.updateUser({ password })
 
   const signIn = async (
@@ -360,6 +364,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         sendPasswordReset,
         resendConfirmation,
         refreshAccount,
+        openResetLink,
         updatePassword,
         signIn,
         signOut,

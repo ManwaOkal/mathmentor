@@ -10,6 +10,7 @@ const MESSAGES: Record<string, string> = {
   email_address_not_authorized: "We couldn't send the email. Please contact us and we'll help.",
   over_email_send_rate_limit: "We couldn't send the email just now. Please try again later, or contact us.",
   over_request_rate_limit: 'Too many tries. Please wait a few minutes and try again.',
+  otp_expired: 'This link has expired or was already used. Please ask for a new one.',
   session_not_found: 'This link has expired. Please ask for a new one.'
 }
 
