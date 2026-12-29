@@ -74,11 +74,11 @@ export default function DemoPage({ audience, title, intro, notes, steps, childre
       {/* Hero Section */}
       <section className="relative pt-16 sm:pt-20 pb-12 sm:pb-16 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto text-center relative z-10">
-          <div className="text-sm sm:text-base text-[#737373] mb-2 font-medium">For {audience}</div>
+          <div className="text-sm sm:text-base text-slate-700 mb-2 font-medium">For {audience}</div>
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-semibold text-[#1f1f1f] mb-6 leading-tight tracking-tight">
             {title}
           </h1>
-          <p className="text-xl sm:text-2xl text-[#737373] max-w-2xl mx-auto leading-relaxed">
+          <p className="text-xl sm:text-2xl text-slate-700 max-w-2xl mx-auto leading-relaxed">
             {intro}
           </p>
           {children}

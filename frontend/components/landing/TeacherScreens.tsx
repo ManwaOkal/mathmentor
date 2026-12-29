@@ -15,7 +15,7 @@ import { typeText, useDemoPlayer, type Frame } from './useDemoPlayer'
  * screen, and the buttons lead to the others.
  */
 
-const iconButton = `${pressable} -my-1.5 flex-shrink-0 rounded p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900`
+const iconButton = `${pressable} -my-1.5 flex-shrink-0 rounded p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900`
 
 interface Nav {
   room: Room
@@ -71,7 +71,7 @@ function Classrooms({ created, onHome, onOpen }: { created: boolean; onHome: () 
                   Join Code: {room.code}
                 </span>
               </span>
-              <ChevronRight className="h-4 w-4 flex-shrink-0 text-slate-500" aria-hidden="true" />
+              <ChevronRight className="h-4 w-4 flex-shrink-0 text-slate-600" aria-hidden="true" />
             </button>
           ))}
         </div>
@@ -119,7 +119,7 @@ function Field({ label, value, hint, active, tall }: { label: string; value: str
           tall ? 'h-[5.6em] sm:h-[4.2em]' : 'truncate'
         } ${active ? 'border-blue-400 ring-2 ring-blue-100' : 'border-slate-300'}`}
       >
-        {value ? <span className="text-slate-900">{value}</span> : <span className="text-slate-400">{active ? '' : hint}</span>}
+        {value ? <span className="text-slate-900">{value}</span> : <span className="text-slate-500">{active ? '' : hint}</span>}
         {active && <Caret />}
         {'\u200b'}
       </div>
@@ -185,7 +185,7 @@ function ActivityDetails({
                   <Icon className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
                   <span className="truncate">{label}</span>
                 </span>
-                <span className={`block truncate text-[11px] sm:text-[10px] ${source === id ? 'text-slate-300' : 'text-slate-500'}`}>{about}</span>
+                <span className={`block truncate text-[11px] sm:text-[10px] ${source === id ? 'text-slate-300' : 'text-slate-600'}`}>{about}</span>
               </button>
             ))}
             {source === 'general' ? (
@@ -202,7 +202,7 @@ function ActivityDetails({
             ) : (
               <div className="demo-rise flex min-h-[48px] flex-col justify-center gap-1 rounded border border-slate-200 bg-white px-2 py-1 text-[12px] sm:min-h-[62px] sm:gap-1.5 sm:rounded-md sm:px-2.5 sm:text-[11px]">
                 <span className="flex min-w-0 items-center gap-1.5 font-medium text-slate-900">
-                  <FileText className={`h-3.5 w-3.5 flex-shrink-0 ${notesReady ? 'text-green-700' : 'text-slate-500'}`} aria-hidden="true" />
+                  <FileText className={`h-3.5 w-3.5 flex-shrink-0 ${notesReady ? 'text-green-700' : 'text-slate-600'}`} aria-hidden="true" />
                   <span className="truncate">{room.notes}</span>
                 </span>
                 <span
@@ -309,7 +309,7 @@ function ActivitySettings({
             <ChevronLeft className="h-3 w-3" aria-hidden="true" />
             Previous
           </button>
-          <span className="mx-2 hidden min-w-0 flex-1 truncate text-right text-[12px] text-slate-500 sm:block sm:text-[10px]">
+          <span className="mx-2 hidden min-w-0 flex-1 truncate text-right text-[12px] text-slate-600 sm:block sm:text-[10px]">
             Teaches from {source === 'documents' ? room.notes : 'general knowledge'}
           </span>
           <button type="button" onClick={() => setCreating(true)} disabled={creating} aria-live="polite" className={darkButton}>
@@ -382,7 +382,7 @@ function EditActivity({
           </label>
           <label className="flex min-h-0 flex-1 flex-col text-[12px] font-medium text-slate-900 sm:text-[11px]">
             <span>
-              Lesson plan <span className="font-normal text-slate-500">(one step per line, up to {MAX_PLAN_STEPS})</span>
+              Lesson plan <span className="font-normal text-slate-600">(one step per line, up to {MAX_PLAN_STEPS})</span>
             </span>
             <span className={`${fieldBox} mt-0.5 block min-h-0 flex-1`}>
               <textarea value={plan} onChange={(event) => setPlan(event.target.value)} className={`${smallField} resize-none px-3 py-2 leading-[1.7]`} />
@@ -412,7 +412,7 @@ function EditActivity({
                   <span className="min-w-0 truncate">{step}</span>
                 </li>
               ))}
-              {steps.length === 0 && <li className="px-1 py-2 text-[12px] text-slate-500 sm:text-[11px]">Type a step to see it here.</li>}
+              {steps.length === 0 && <li className="px-1 py-2 text-[12px] text-slate-600 sm:text-[11px]">Type a step to see it here.</li>}
             </ol>
           </div>
           <button type="button" onClick={save} className={`${darkButton} ml-auto`}>
@@ -461,7 +461,7 @@ function Activities({
         </div>
         {activities.map((activity) => (
           <div key={activity.id} className={`${card} flex items-center gap-2 py-2.5 pl-3 pr-1 sm:gap-3 sm:px-3.5 sm:py-2`}>
-            <BookOpen className="hidden h-4 w-4 flex-shrink-0 text-slate-500 sm:block" aria-hidden="true" />
+            <BookOpen className="hidden h-4 w-4 flex-shrink-0 text-slate-600 sm:block" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-900">
                 <span className="truncate">{activity.title}</span>
@@ -470,7 +470,7 @@ function Activities({
                 )}
               </div>
               <div className="line-clamp-2 text-[12px] sm:line-clamp-1 sm:text-[11px]">{activity.about}</div>
-              <div className="mt-0.5 hidden items-center gap-2 text-[12px] text-slate-500 xl:flex sm:text-[10px]">
+              <div className="mt-0.5 hidden items-center gap-2 text-[12px] text-slate-600 xl:flex sm:text-[10px]">
                 {activity.level}
                 <Calendar className="h-2.5 w-2.5" aria-hidden="true" />
                 This week
@@ -577,7 +577,7 @@ function Difference({ moment, onBack, onNext }: { moment: number; onBack: () => 
         <span className="max-w-[80%] rounded-2xl rounded-br-md bg-blue-600 px-2.5 py-1 text-white sm:px-3 sm:py-1.5">{said}</span>
       </div>
       <div className="demo-rise rounded-lg border border-slate-200 bg-slate-100 p-3" style={{ animationDelay: '350ms' }}>
-        <div className="mb-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 sm:mb-1 sm:text-[10px]">Before your example</div>
+        <div className="mb-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600 sm:mb-1 sm:text-[10px]">Before your example</div>
         {before}
       </div>
       <ArrowDown className="demo-rise mx-auto h-3 w-3 flex-shrink-0 text-slate-400 sm:h-3.5 sm:w-3.5" style={{ animationDelay: '1100ms' }} aria-hidden="true" />
@@ -708,8 +708,8 @@ function StudentProgress({ room, student, onHome, onTab, onBack }: Nav & { stude
               >
                 <span className="mb-1 flex items-center gap-2 text-[12px] font-semibold text-slate-900 sm:text-xs">
                   <span className="min-w-0 flex-1 truncate">{title}</span>
-                  {result ? `${result.score}%` : <span className="font-normal text-slate-500">Not started</span>}
-                  <ChevronDown className={`h-3 w-3 text-slate-500 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                  {result ? `${result.score}%` : <span className="font-normal text-slate-600">Not started</span>}
+                  <ChevronDown className={`h-3 w-3 text-slate-600 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
                 </span>
                 <Bar percent={result?.score ?? 0} filled={filled} tone="bg-blue-600" />
                 {isOpen && (
@@ -786,7 +786,7 @@ function Analytics({ room, onHome, onTab, onStudent }: Nav & { onStudent: (stude
             {figure('Completed', `${rows.reduce((sum, row) => sum + row.done, 0)} of ${total * rows.length}`)}
           </div>
           <div className={`${fieldBox} h-9 sm:h-[30px]`}>
-            <Search className="absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+            <Search className="absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-600" aria-hidden="true" />
             <input
               type="text"
               value={search}
@@ -820,7 +820,7 @@ function Analytics({ room, onHome, onTab, onStudent }: Nav & { onStudent: (stude
                   {done}/{total}
                 </span>
                 <span className="text-right font-semibold text-slate-900">{score}%</span>
-                <Eye className="h-3 w-3 text-slate-500" aria-hidden="true" />
+                <Eye className="h-3 w-3 text-slate-600" aria-hidden="true" />
               </button>
             ))}
             {found.length === 0 && <div className="py-3 text-center text-[12px] sm:text-xs">No students found</div>}

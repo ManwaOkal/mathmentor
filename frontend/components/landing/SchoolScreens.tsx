@@ -205,12 +205,12 @@ function Invites({ school, plays, onInvite, onCancel, onOpen, ...nav }: Nav & { 
                   >
                     {name}
                   </button>
-                  <button type="button" onClick={() => onCancel(name)} aria-label={`Cancel invite for ${name}`} className={`${pressable} mr-1 rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900`}>
+                  <button type="button" onClick={() => onCancel(name)} aria-label={`Cancel invite for ${name}`} className={`${pressable} mr-1 rounded p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900`}>
                     <X className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
                   </button>
                 </li>
               ))}
-              {school.invites.length === 0 && <li className="text-[12px] text-slate-500 sm:text-[11px]">Nobody right now</li>}
+              {school.invites.length === 0 && <li className="text-[12px] text-slate-600 sm:text-[11px]">Nobody right now</li>}
             </ul>
           </div>
 
@@ -472,7 +472,7 @@ function ClassRow({ row, index, staff, choosing, onGive, onTouch }: { row: Class
               {row.teacher ? <>Code <span className="font-mono text-slate-900">{row.code}</span></> : 'Its teacher has left'}
             </div>
           ) : (
-            <div className="truncate text-[11px] text-slate-500 sm:text-[10px]">No teacher yet</div>
+            <div className="truncate text-[11px] text-slate-600 sm:text-[10px]">No teacher yet</div>
           )}
         </div>
         <div className={`${fieldBox} h-7 w-[132px] flex-shrink-0 transition-shadow sm:h-[26px] sm:w-[112px] ${choosing ? '!border-blue-400 ring-2 ring-blue-100' : ''}`}>
@@ -486,7 +486,7 @@ function ClassRow({ row, index, staff, choosing, onGive, onTouch }: { row: Class
             <option value="" disabled>Choose teacher</option>
             {staff.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
-          <ChevronDown className="pointer-events-none absolute right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+          <ChevronDown className="pointer-events-none absolute right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-600" aria-hidden="true" />
         </div>
       </div>
       {next && (

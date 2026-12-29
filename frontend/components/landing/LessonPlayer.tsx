@@ -220,7 +220,7 @@ export default function LessonPlayer<View>({ lesson, onHome, onResults }: Lesson
 
             {offering && (
               <div className="demo-rise flex flex-col items-end gap-1 sm:gap-1.5">
-                <span className="text-[12px] text-slate-500 sm:text-[11px]">{asked.length ? 'Ask another' : 'Now you ask'}</span>
+                <span className="text-[12px] text-slate-600 sm:text-[11px]">{asked.length ? 'Ask another' : 'Now you ask'}</span>
                 {followUps.map(
                   ({ ask }, question) =>
                     !asked.includes(question) && (
@@ -277,7 +277,7 @@ export default function LessonPlayer<View>({ lesson, onHome, onResults }: Lesson
                       {state.draft ? (
                         <span className="text-slate-900">{state.draft}<Caret /></span>
                       ) : (
-                        <span className="text-slate-400">Ask a math question...</span>
+                        <span className="text-slate-500">Ask a math question...</span>
                       )}
                     </span>
                   </button>

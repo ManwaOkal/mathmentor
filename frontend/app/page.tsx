@@ -116,15 +116,15 @@ function HomeContent() {
               <div className="space-y-4 mb-8">
                 <div className="flex items-start gap-4">
                   <CheckCircle className="w-5 h-5 text-slate-600 flex-shrink-0 mt-0.5" />
-                  <p className="text-lg bg-gradient-to-r from-green-600 via-slate-700 to-slate-800 bg-clip-text text-transparent leading-relaxed font-medium">Students get instant, personalized help when they need it</p>
+                  <p className="text-lg bg-gradient-to-r from-green-700 via-slate-700 to-slate-800 bg-clip-text text-transparent leading-relaxed font-medium">Students get instant, personalized help when they need it</p>
                 </div>
                 <div className="flex items-start gap-4">
                   <CheckCircle className="w-5 h-5 text-slate-600 flex-shrink-0 mt-0.5" />
-                  <p className="text-lg bg-gradient-to-r from-green-600 via-slate-700 to-slate-800 bg-clip-text text-transparent leading-relaxed font-medium">Teachers customize AI to match their teaching style</p>
+                  <p className="text-lg bg-gradient-to-r from-green-700 via-slate-700 to-slate-800 bg-clip-text text-transparent leading-relaxed font-medium">Teachers customize AI to match their teaching style</p>
                 </div>
                 <div className="flex items-start gap-4">
                   <CheckCircle className="w-5 h-5 text-slate-600 flex-shrink-0 mt-0.5" />
-                  <p className="text-lg bg-gradient-to-r from-green-600 via-slate-700 to-slate-800 bg-clip-text text-transparent leading-relaxed font-medium">See student progress and learning gaps in real-time</p>
+                  <p className="text-lg bg-gradient-to-r from-green-700 via-slate-700 to-slate-800 bg-clip-text text-transparent leading-relaxed font-medium">See student progress and learning gaps in real-time</p>
                 </div>
               </div>
               
@@ -172,7 +172,7 @@ function HomeContent() {
             <h2 className="text-4xl sm:text-5xl md:text-6xl font-bold text-[#1f1f1f] mb-6 leading-tight">
               Trusted by 10 Schools
             </h2>
-            <p className="text-lg sm:text-xl text-[#737373] max-w-2xl mx-auto leading-relaxed">
+            <p className="text-lg sm:text-xl text-slate-700 max-w-2xl mx-auto leading-relaxed">
               Join our growing community of partner high schools.
             </p>
           </div>
@@ -276,7 +276,7 @@ function HomeContent() {
             <h2 className="text-4xl sm:text-5xl md:text-6xl font-bold text-[#1f1f1f] mb-6 leading-tight">
               Get in Touch
             </h2>
-            <p className="text-lg sm:text-xl text-[#737373] max-w-2xl mx-auto leading-relaxed">
+            <p className="text-lg sm:text-xl text-slate-700 max-w-2xl mx-auto leading-relaxed">
               Have questions or want to learn more? Reach out to us directly or subscribe to stay updated with the latest news and features.
             </p>
           </div>
@@ -290,7 +290,7 @@ function HomeContent() {
                   <Mail className="w-8 h-8 text-slate-700" />
                 </div>
                 <h3 className="text-2xl font-bold text-[#1f1f1f] mb-3 text-center">Contact Us</h3>
-                <p className="text-base text-[#737373] mb-8 text-center leading-relaxed">
+                <p className="text-base text-slate-700 mb-8 text-center leading-relaxed">
                   Send us an email directly and we'll get back to you as soon as possible
                 </p>
                 <a
@@ -312,7 +312,7 @@ function HomeContent() {
                   <Send className="w-8 h-8 text-slate-700" />
                 </div>
                 <h3 className="text-2xl font-bold text-[#1f1f1f] mb-3 text-center">Stay Updated</h3>
-                <p className="text-base text-[#737373] mb-8 text-center leading-relaxed">
+                <p className="text-base text-slate-700 mb-8 text-center leading-relaxed">
                   Subscribe to get the latest news, updates, and feature announcements
                 </p>
                 <form
@@ -439,7 +439,7 @@ function HomeContent() {
                     </div>
                   )}
                 </form>
-                <p className="text-xs text-[#737373] mt-6 text-center">
+                <p className="text-xs text-slate-700 mt-6 text-center">
                   We respect your privacy. Unsubscribe at any time.
                 </p>
               </div>

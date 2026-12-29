@@ -142,7 +142,7 @@ function JoinClassroom({ onHome, onEnter }: { onHome: () => void; onEnter: () =>
                 state.joined ? 'border-green-500 bg-green-50' : 'border-blue-400 bg-white'
               }`}
             >
-              {state.code ? <span className="text-slate-900">{state.code}</span> : <span className="text-slate-300">ABC123</span>}
+              {state.code ? <span className="text-slate-900">{state.code}</span> : <span className="text-slate-500">ABC123</span>}
               {!ready && state.code && <Caret />}
             </div>
             <button
@@ -195,12 +195,12 @@ function MyClasses({ onHome, onJoin, onOpen }: { onHome: () => void; onJoin: () 
             <span className="block min-w-0 flex-1">
               <span className="block truncate text-[13px] font-semibold text-slate-900 sm:text-[13px]">{room.name}</span>
               <span className="line-clamp-2 text-[12px] sm:line-clamp-1 sm:text-[11px]">{room.about}</span>
-              <span className="mt-0.5 flex items-center gap-1 text-[12px] text-slate-500 sm:text-[10px]">
+              <span className="mt-0.5 flex items-center gap-1 text-[12px] text-slate-600 sm:text-[10px]">
                 <Clock className="h-2.5 w-2.5" aria-hidden="true" />
                 {room.joined}
               </span>
             </span>
-            <ChevronRight className="h-4 w-4 flex-shrink-0 text-slate-500" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 flex-shrink-0 text-slate-600" aria-hidden="true" />
           </button>
         ))}
       </div>
@@ -231,7 +231,7 @@ function AssignedActivities({
               <Clock className="h-3 w-3 flex-shrink-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
               <div className="min-w-0">
                 <div className="truncate text-[12px] font-semibold text-slate-900 sm:text-xs">{room.assigned.title}</div>
-                <div className="text-[11px] text-slate-500 sm:text-[10px]">Assigned</div>
+                <div className="text-[11px] text-slate-600 sm:text-[10px]">Assigned</div>
               </div>
             </div>
             <button
@@ -252,7 +252,7 @@ function AssignedActivities({
               <CheckCircle2 className="h-3 w-3 flex-shrink-0 text-green-600 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
               <span className="block min-w-0 flex-1">
                 <span className="block truncate text-[12px] font-semibold text-slate-900 sm:text-xs">{activity.title}</span>
-                <span className="block text-[11px] text-slate-500 sm:text-[10px]">Completed</span>
+                <span className="block text-[11px] text-slate-600 sm:text-[10px]">Completed</span>
               </span>
               <ChevronRight className="h-3 w-3 flex-shrink-0 text-slate-400" aria-hidden="true" />
             </button>
@@ -300,7 +300,7 @@ function Feedback({ activity, onHome, onBack }: { activity: Activity; onHome: ()
           <div className="grid grid-cols-3 gap-3 border-t border-slate-200 pt-2">
             {['Time spent', 'Messages', 'Exchanges'].map((label, index) => (
               <div key={label}>
-                <div className="text-[11px] uppercase tracking-wide text-slate-500 sm:text-[10px]">{label}</div>
+                <div className="text-[11px] uppercase tracking-wide text-slate-600 sm:text-[10px]">{label}</div>
                 <div className="text-[13px] font-semibold text-slate-900 sm:text-sm">{activity.stats[index]}</div>
               </div>
             ))}

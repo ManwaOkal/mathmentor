@@ -99,7 +99,7 @@ export function AppBar({ title, user, badge, onHome }: { title?: string; user?: 
         {badge && <span className="hidden rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium sm:inline sm:text-[10px]">{badge}</span>}
         {user && (
           <>
-            <User className="h-4 w-4 text-slate-500 sm:h-3 sm:w-3" aria-hidden="true" />
+            <User className="h-4 w-4 text-slate-600 sm:h-3 sm:w-3" aria-hidden="true" />
             {/* A phone has room for the title or the name */}
             <span className={title ? 'hidden sm:inline' : undefined}>{user}</span>
           </>

@@ -28,7 +28,7 @@ export default function DemoSteps({ steps }: { steps: DemoStep[] }) {
             <div className={flipped ? 'lg:order-2' : ''}>
               <StickyNote note={note} label={`Step ${index + 1}`} className={`relative mb-7 transition-transform hover:rotate-0 ${flipped ? 'rotate-3' : '-rotate-3'}`} />
               <h3 className="mb-6 text-3xl font-semibold leading-tight text-[#1f1f1f] sm:text-4xl">{title}</h3>
-              <p className="text-lg leading-relaxed text-[#737373]">{text}</p>
+              <p className="text-lg leading-relaxed text-slate-700">{text}</p>
             </div>
             <div className={`relative flex w-full items-center justify-center ${flipped ? 'lg:order-1' : ''}`}>
               <DeviceFrame>{demo}</DeviceFrame>

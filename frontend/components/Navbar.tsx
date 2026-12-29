@@ -84,7 +84,7 @@ export default function Navbar({
                     className={`relative whitespace-nowrap py-2 text-[15px] font-medium transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:origin-left after:rounded-full after:bg-slate-900 after:transition-transform after:duration-200 ${
                       pathname === href
                         ? 'text-slate-900 after:scale-x-100'
-                        : 'text-slate-600 hover:text-slate-900 after:scale-x-0 hover:after:scale-x-100 focus-visible:after:scale-x-100'
+                        : 'text-slate-700 hover:text-slate-900 after:scale-x-0 hover:after:scale-x-100 focus-visible:after:scale-x-100'
                     }`}
                   >
                     {label}
@@ -133,7 +133,7 @@ export default function Navbar({
                 onClick={() => setMobileMenuOpen(false)}
                 aria-current={pathname === href ? 'page' : undefined}
                 className={`flex items-center border-l-2 px-3 py-2.5 text-base font-medium transition-colors ${
-                  pathname === href ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-600 hover:text-slate-900'
+                  pathname === href ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-700 hover:text-slate-900'
                 }`}
               >
                 {label}

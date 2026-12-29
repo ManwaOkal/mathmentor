@@ -45,7 +45,7 @@ export default function FounderPage() {
                 />
               </div>
               <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-4 sm:mb-6">Carey Okal</h2>
-              <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed">
+              <p className="text-base sm:text-lg text-slate-700 max-w-2xl mx-auto leading-relaxed">
                 Carey is a recent Information Science graduate of Cornell University (Master&rsquo;s December 2026, B.S. May 2026), with a concentration in Data Science and Interactive Technology. Passionate about leveraging technology to transform education, Carey founded MathMentor to make personalized math tutoring accessible to students everywhere.
               </p>
             </div>
