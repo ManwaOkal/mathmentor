@@ -15,6 +15,7 @@ from rag_engine.prompts import format_conversational_tutor_prompt
 from rag_engine.document_prompts import format_document_specific_tutor_prompt
 from rag_engine.finetuned_prompts import format_activity_specific_finetuned_prompt
 from tutoring.lesson import clamp_step, draft_plan, lesson_instructions, read_plan, split_reply
+from tutoring.notes import notes_for_activity, notes_instructions, notes_text, searches_for
 from utils.latex_fixer import fix_latex_formatting
 
 router = APIRouter(prefix="/api/student", tags=["student"])
@@ -1330,7 +1331,11 @@ async def get_lesson_plan(
         
         settings = activity.get('settings') if isinstance(activity.get('settings'), dict) else {}
         topic = settings.get('topic') or activity.get('title') or 'this topic'
-        plan = draft_plan(ResponseGenerator(), topic, activity.get('description'), activity.get('difficulty') or 'intermediate')
+        notes = notes_for_activity(supabase, activity, [f"{topic}. {activity.get('description') or ''}"])
+        plan = draft_plan(
+            ResponseGenerator(), topic, activity.get('description'), activity.get('difficulty') or 'intermediate',
+            notes=notes_text(notes) if notes else ''
+        )
         if not plan:
             return {"lesson_plan": None}
         
@@ -1710,13 +1715,22 @@ Student: "{request.student_input}"
 
 Response:"""
         
-        # Ask the tutor to follow the lesson plan, and to add graphs and answer choices.
-        # Pages opened before these existed send no step, and could not show them.
+        # Pages opened before lesson plans existed send no step, and could not show one
         lesson_plan = None
         current_step = 0
         if request.current_step is not None:
             lesson_plan = read_plan(settings) or read_plan(metadata)
             current_step = clamp_step(request.current_step, lesson_plan)
+        
+        # Teach from the teacher's notes, if the lesson was set up that way
+        steps = lesson_plan['steps'] if lesson_plan else []
+        step = steps[current_step] if current_step < len(steps) else None
+        prompt += notes_instructions(notes_for_activity(
+            supabase, activity, searches_for(request.student_input, request.conversation_history, topic, step)
+        ))
+        
+        # Ask the tutor to follow the lesson plan, and to add graphs and answer choices
+        if request.current_step is not None:
             prompt += lesson_instructions(lesson_plan, current_step)
         
         # Generate response

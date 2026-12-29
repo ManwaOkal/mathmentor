@@ -60,15 +60,17 @@ def read_plan(settings: Any) -> Optional[Dict[str, Any]]:
     return make_plan(plan.get('steps'), by_teacher=plan.get('author') == 'teacher')
 
 
-def draft_plan(generator: Any, topic: str, description: Optional[str], difficulty: str) -> Optional[Dict[str, Any]]:
-    """Draft a plan from the teacher's own instructions, for lessons without one."""
+def draft_plan(generator: Any, topic: str, description: Optional[str], difficulty: str, notes: str = '') -> Optional[Dict[str, Any]]:
+    """Draft a plan from the teacher's own instructions and notes, for lessons without one."""
     instructions = f'\nThe teacher\'s instructions: {description}' if description else ''
+    if notes:
+        instructions += f'\n\nThe teacher\'s notes, which the lesson must be taught from:\n<notes>\n{notes}\n</notes>'
     prompt = f"""Write the lesson plan for a one-to-one math lesson.
 
 Topic: {topic}
 Level: {difficulty}{instructions}
 
-Write 3 to 5 steps, in teaching order. Each step is a short instruction of at most 6 words, such as "Estimate the area with strips". Stay within the teacher's instructions. Use plain words, with no LaTeX and no $ signs.
+Write 3 to 5 steps, in teaching order. Each step is a short instruction of at most 6 words, such as "Estimate the area with strips". Stay within the teacher's instructions{' and notes' if notes else ''}. Use plain words, with no LaTeX and no $ signs.
 Reply with the steps only, one per line."""
     try:
         reply = generator.generate_response(prompt=prompt, max_tokens=150)

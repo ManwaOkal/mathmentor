@@ -16,6 +16,7 @@ from rag_engine.generator import ResponseGenerator
 from rag_engine.prompts import format_document_question_generator, format_prompt_question_generator
 from data_processing.smart_document_processor import SmartDocumentProcessor, DocumentBasedActivityGenerator
 from tutoring.lesson import draft_plan, make_plan, read_plan
+from tutoring.notes import find_notes, notes_text
 import json
 import re
 
@@ -2556,14 +2557,6 @@ Keep it concise - focus on key teaching points and conversation structure."""
             'phases': ['introduction', 'teach', 'practice', 'evaluate']
         }
         
-        # The plan students see beside the chat: the teacher's own, or a draft of it
-        lesson_plan = make_plan(request.lesson_plan_steps, by_teacher=True)
-        if not lesson_plan:
-            try:
-                lesson_plan = draft_plan(ResponseGenerator(), request.topic, request.description, request.difficulty)
-            except Exception as plan_error:
-                print(f"Lesson plan draft failed: {plan_error}")
-        
         # Store classroom_id in metadata as fallback if column doesn't exist
         if request.classroom_id:
             activity_metadata['classroom_id'] = request.classroom_id
@@ -2591,6 +2584,23 @@ Keep it concise - focus on key teaching points and conversation structure."""
                 else:
                     knowledge_source_mode = "GENERAL"
                     document_ids = []
+        
+        # The plan students see beside the chat: the teacher's own, or a draft of it
+        lesson_plan = make_plan(request.lesson_plan_steps, by_teacher=True)
+        if not lesson_plan:
+            notes = None
+            if knowledge_source_mode == "TEACHER_DOCS":
+                try:
+                    notes = find_notes(supabase, user['id'], document_ids, [f"{request.topic}. {request.description or ''}"])
+                except Exception as notes_error:
+                    print(f"Could not read the notes for the lesson plan: {notes_error}")
+            try:
+                lesson_plan = draft_plan(
+                    ResponseGenerator(), request.topic, request.description, request.difficulty,
+                    notes=notes_text(notes) if notes else ''
+                )
+            except Exception as plan_error:
+                print(f"Lesson plan draft failed: {plan_error}")
         
         activity_data = {
             'activity_id': activity_id,
