@@ -743,21 +743,14 @@ class ApiClient {
     }, false)
   }
 
-  async deleteActivity(activityId: string, force: boolean = false, sessionToken?: string): Promise<any> {
-    const token = sessionToken || await this.getAuthToken()
-    if (!token) {
-      throw new Error('Authentication required. Please log in again.')
-    }
-    
-    // Ensure force is properly converted to string 'true' or 'false' for query parameter
-    const forceParam = force ? 'true' : 'false'
-    
-    return this.request(`/api/teacher/activities/${activityId}?force=${forceParam}`, {
-      method: 'DELETE',
-      headers: {
-        'Authorization': `Bearer ${token}`
-      }
-    }, false)
+  /** How many students have an activity, and how many have started it. */
+  async getActivityAssignments(activityId: string): Promise<{ assigned: number; started: number }> {
+    return this.request(`/api/teacher/activities/${activityId}/assignments`, { method: 'GET' })
+  }
+
+  /** Deletes an activity and any student work on it. Ask the teacher to confirm first. */
+  async deleteActivity(activityId: string): Promise<any> {
+    return this.request(`/api/teacher/activities/${activityId}?force=true`, { method: 'DELETE' })
   }
 
   async unassignActivity(activityId: string, studentIds: string[]): Promise<any> {

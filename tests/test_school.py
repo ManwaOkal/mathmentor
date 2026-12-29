@@ -99,6 +99,7 @@ def world(monkeypatch):
             {**invite, 'invite_id': 'i6', 'name': 'Late Head', 'code': 'LATE', 'school_id': S3, 'role': 'admin', 'expires_at': ago(hours=1)},
         ],
         'learning_activities': [{'activity_id': 'a1', 'teacher_id': JOY, 'classroom_id': 'c1'}],
+        'student_activities': [],
     }}
     database = type('Client', (), {'table': lambda _, name: Query(world, name), 'rpc': lambda _, name, values: Rpc(world, name, values)})
     for module in (admin, school, teacher):
@@ -198,6 +199,31 @@ def test_teachers_can_only_add_to_their_own_classes_and_students(world):
     answer = world['send']('POST', '/api/teacher/activities/assign', json={'activity_id': 'a1', 'student_ids': ['amy', 'cat', 'amy', 'ben']})
     assert answer.json()['assigned_count'] == 2
     assert [row['student_id'] for row in world['added'][0][1]] == ['amy', 'ben']
+
+
+def test_nothing_is_deleted_until_the_teacher_confirms(world):
+    world['me'] = JOY
+    lessons, work = world['database']['learning_activities'], world['database']['student_activities']
+    work += [{'student_activity_id': 'w1', 'activity_id': 'a1', 'status': 'completed'}, {'student_activity_id': 'w2', 'activity_id': 'a1', 'status': 'assigned'}, {'student_activity_id': 'w3', 'activity_id': 'a2', 'status': 'assigned'}]
+    lessons.append({'activity_id': 'a2', 'teacher_id': OTHER, 'classroom_id': 'c3'})
+    # Looking, or an old page's trial delete, leaves everything alone
+    assert world['send']('GET', '/api/teacher/activities/a1/assignments').json() == {'assigned': 2, 'started': 1}
+    early = world['send']('DELETE', '/api/teacher/activities/a1?force=false')
+    assert early.status_code == 409 and 'student' in early.json()['detail']
+    assert len(lessons) == 2 and len(work) == 3
+    # Confirming deletes this activity and the work on it, and nothing else
+    assert world['send']('DELETE', '/api/teacher/activities/a1?force=true').status_code == 200
+    assert [row['activity_id'] for row in world['database']['learning_activities']] == ['a2']
+    assert [row['student_activity_id'] for row in world['database']['student_activities']] == ['w3']
+
+
+def test_an_activity_that_is_gone_or_someone_elses(world):
+    world['me'] = JOY
+    world['database']['learning_activities'].append({'activity_id': 'a2', 'teacher_id': OTHER, 'classroom_id': 'c3'})
+    for method, path in [('DELETE', '/a9?force=true'), ('DELETE', '/a2?force=true'), ('GET', '/a9/assignments'), ('GET', '/a2/assignments')]:
+        answer = world['send'](method, f'/api/teacher/activities{path}')
+        assert (answer.status_code, answer.json()['detail']) == (404, 'This activity no longer exists.')
+    assert len(world['database']['learning_activities']) == 2
 
 
 ADMIN_ROUTES = [('GET', '/schools'), ('POST', '/schools'), ('DELETE', f'/schools/{S3}'), ('POST', f'/schools/{S1}/invites'), ('DELETE', f'/invites/{RUN_IT}')]

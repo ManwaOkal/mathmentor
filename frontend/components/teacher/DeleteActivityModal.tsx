@@ -2,11 +2,18 @@
 
 import { AlertTriangle, X, Loader2 } from 'lucide-react'
 
+/** How many students have the activity, and how many of them have started it. */
+export interface StudentWork {
+  assigned: number
+  started: number
+}
+
 interface DeleteActivityModalProps {
   isOpen: boolean
   activityTitle: string
-  hasStudentAssignments?: boolean
-  startedCount?: number
+  /** Empty while we are still finding out */
+  work: StudentWork | null
+  problem: string | null
   isDeleting?: boolean
   onConfirm: () => void
   onCancel: () => void
@@ -15,13 +22,21 @@ interface DeleteActivityModalProps {
 export default function DeleteActivityModal({
   isOpen,
   activityTitle,
-  hasStudentAssignments,
-  startedCount = 0,
+  work,
+  problem,
   isDeleting = false,
   onConfirm,
   onCancel
 }: DeleteActivityModalProps) {
   if (!isOpen) return null
+
+  const warning = !work
+    ? 'Any work students have done on it will be deleted too.'
+    : work.started
+      ? `${work.started} ${work.started === 1 ? 'student has' : 'students have'} started or finished this activity. Their work on it will be deleted too.`
+      : work.assigned
+        ? `${work.assigned} ${work.assigned === 1 ? 'student has' : 'students have'} this activity but ${work.assigned === 1 ? 'hasn’t' : 'haven’t'} started it. It will disappear from their list.`
+        : null
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
@@ -48,27 +63,13 @@ export default function DeleteActivityModal({
             Are you sure you want to delete <span className="font-semibold text-slate-900">"{activityTitle}"</span>?
           </p>
 
-          {(hasStudentAssignments || startedCount !== undefined) && (
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-4">
-              <div className="flex items-start gap-3">
-                <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-amber-900 mb-1">
-                    This activity has student assignments
-                  </p>
-                  {startedCount > 0 ? (
-                    <p className="text-xs text-amber-700">
-                      {startedCount} student(s) have started or completed this activity. Deleting will remove all student progress.
-                    </p>
-                  ) : (
-                    <p className="text-xs text-amber-700">
-                      Deleting will remove all student assignments for this activity.
-                    </p>
-                  )}
-                </div>
-              </div>
+          {warning && (
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-4 flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0" />
+              <p className="text-sm text-amber-900">{warning}</p>
             </div>
           )}
+          {problem && <p role="alert" className="text-sm font-medium text-red-700 mb-4">{problem}</p>}
 
           <p className="text-xs text-slate-500">
             This action cannot be undone.

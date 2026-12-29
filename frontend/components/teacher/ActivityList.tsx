@@ -5,7 +5,7 @@ import { BookOpen, Calendar, Edit, Trash2, Clock } from 'lucide-react'
 import { api } from '@/lib/api'
 import { LearningActivity } from '@/lib/auth/types'
 import { useAuth } from '@/lib/auth/useAuth'
-import DeleteActivityModal from './DeleteActivityModal'
+import DeleteActivityModal, { type StudentWork } from './DeleteActivityModal'
 import EditActivityModal from './EditActivityModal'
 
 interface ActivityListProps {
@@ -19,9 +19,9 @@ export default function ActivityList({ classroomId, onSelectActivity }: Activity
   const [loading, setLoading] = useState(true)
   const [deletingActivityId, setDeletingActivityId] = useState<string | null>(null)
   const [deleteModalActivity, setDeleteModalActivity] = useState<LearningActivity | null>(null)
-  const [deleteModalHasAssignments, setDeleteModalHasAssignments] = useState(false)
-  const [deleteModalStartedCount, setDeleteModalStartedCount] = useState(0)
-  const [deleteModalNeedsForce, setDeleteModalNeedsForce] = useState(false)
+  const [studentWork, setStudentWork] = useState<StudentWork | null>(null)
+  const [deleteProblem, setDeleteProblem] = useState<string | null>(null)
+  const asking = useRef<string | null>(null)
   const [editModalActivity, setEditModalActivity] = useState<LearningActivity | null>(null)
   const loadingRef = useRef(false)
 
@@ -114,114 +114,46 @@ export default function ActivityList({ classroomId, onSelectActivity }: Activity
   }
 
   const handleDeleteClick = async (activity: LearningActivity) => {
-    // Show modal immediately, then check for student assignments
     setDeleteModalActivity(activity)
-    setDeleteModalHasAssignments(false)
-    setDeleteModalStartedCount(0)
-    setDeleteModalNeedsForce(false)
-    
-    const sessionToken = session?.access_token
-    if (!sessionToken) {
-      alert('Authentication required. Please log in again.')
-      setDeleteModalActivity(null)
-      return
-    }
-    
+    setStudentWork(null)
+    setDeleteProblem(null)
+    asking.current = activity.activity_id
     try {
-      // Try a test delete to see if there are student assignments
-      await api.deleteActivity(activity.activity_id, false, sessionToken)
-      // If successful, no assignments - modal will show simple confirmation
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error'
-      // If error mentions students who started/completed, we need force delete
-      if (errorMessage.includes('started or completed')) {
-        const match = errorMessage.match(/(\d+)\s+student\(s\)/)
-        const startedCount = match ? parseInt(match[1]) : 0
-        setDeleteModalHasAssignments(true)
-        setDeleteModalStartedCount(startedCount)
-        setDeleteModalNeedsForce(true) // Need force=true to delete
-      } else if (errorMessage.includes('student') || errorMessage.includes('assignment')) {
-        setDeleteModalHasAssignments(true)
-        setDeleteModalNeedsForce(true) // Use force to be safe
-      }
-      // Don't close modal - let user decide (unless it's an auth error)
-      if (errorMessage.includes('Authentication')) {
-        setDeleteModalActivity(null)
-      }
+      // Only looks. Nothing is deleted until the teacher confirms.
+      const work = await api.getActivityAssignments(activity.activity_id)
+      if (asking.current === activity.activity_id) setStudentWork(work)
+    } catch {
+      // The dialog warns about student work in general instead
     }
+  }
+
+  const closeDeleteModal = () => {
+    asking.current = null
+    setDeleteModalActivity(null)
   }
 
   const handleDeleteConfirm = async () => {
     if (!deleteModalActivity) return
-
     const activityId = deleteModalActivity.activity_id
-    const sessionToken = session?.access_token
-    
-    if (!sessionToken) {
-      alert('Authentication required. Please log in again.')
-      setDeleteModalActivity(null)
-      return
-    }
-
-    // Always use force=true if we detected student assignments or if modal shows warnings
-    // This ensures we can delete even if students have started/completed
-    const force = deleteModalNeedsForce || deleteModalHasAssignments || deleteModalStartedCount > 0
-
     setDeletingActivityId(activityId)
-    
+    setDeleteProblem(null)
     try {
-
-      await api.deleteActivity(activityId, force, sessionToken)
-      // Remove from local state immediately for instant UI feedback
-      const updatedActivities = activities.filter(a => a.activity_id !== activityId)
-      setActivities(updatedActivities)
-      
-      // Update cache
-      if (classroomId) {
-        const cacheKey = `activities_cache_${classroomId}`
-        localStorage.setItem(cacheKey, JSON.stringify({
-          activities: updatedActivities,
-          timestamp: Date.now()
-        }))
-      }
-      
-      setDeleteModalActivity(null)
-      setDeleteModalHasAssignments(false)
-      setDeleteModalStartedCount(0)
-      setDeleteModalNeedsForce(false)
-      // Reload activities to ensure sync with backend and remove from students' view
-      await loadActivities()
+      await api.deleteActivity(activityId)
     } catch (error) {
-      // Error occurred
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error'
-      
-      // If we still get the error about started/completed, try with force=true explicitly
-      if (errorMessage.includes('started or completed') && !force) {
-
-        try {
-          await api.deleteActivity(activityId, true, sessionToken)
-          setActivities(prev => prev.filter(a => a.activity_id !== activityId))
-          setDeleteModalActivity(null)
-          setDeleteModalHasAssignments(false)
-          setDeleteModalStartedCount(0)
-          setDeleteModalNeedsForce(false)
-          await loadActivities()
-          return
-        } catch (retryError) {
-          const retryErrorMessage = retryError instanceof Error ? retryError.message : 'Unknown error'
-          alert(`Error deleting activity: ${retryErrorMessage}`)
-        }
-      } else {
-        alert(`Error deleting activity: ${errorMessage}`)
+      const message = error instanceof Error ? error.message : ''
+      // If it is already gone, there is nothing left to do but take it off the list
+      if (!message.includes('no longer exists')) {
+        setDeleteProblem('Couldn’t delete this activity. Check your internet connection and try again.')
+        setDeletingActivityId(null)
+        return
       }
-      
-      setDeleteModalActivity(null)
-      setDeleteModalHasAssignments(false)
-      setDeleteModalStartedCount(0)
-      setDeleteModalNeedsForce(false)
-    } finally {
-      setDeletingActivityId(null)
     }
+    const remaining = activities.filter((activity) => activity.activity_id !== activityId)
+    setActivities(remaining)
+    localStorage.setItem(`activities_cache_${classroomId}`, JSON.stringify({ activities: remaining, timestamp: Date.now() }))
+    setDeletingActivityId(null)
+    closeDeleteModal()
+    await loadActivities()
   }
 
   const handleEditClick = (activity: LearningActivity) => {
@@ -333,18 +265,11 @@ export default function ActivityList({ classroomId, onSelectActivity }: Activity
       <DeleteActivityModal
         isOpen={deleteModalActivity !== null}
         activityTitle={deleteModalActivity?.title || ''}
-        hasStudentAssignments={deleteModalHasAssignments}
-        startedCount={deleteModalStartedCount}
+        work={studentWork}
+        problem={deleteProblem}
         isDeleting={deletingActivityId !== null}
         onConfirm={handleDeleteConfirm}
-        onCancel={() => {
-          if (deletingActivityId === null) {
-            setDeleteModalActivity(null)
-            setDeleteModalHasAssignments(false)
-            setDeleteModalStartedCount(0)
-            setDeleteModalNeedsForce(false)
-          }
-        }}
+        onCancel={() => deletingActivityId === null && closeDeleteModal()}
       />
 
       {/* Edit Activity Modal */}

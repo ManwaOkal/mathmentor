@@ -127,6 +127,12 @@ def check_owns_classroom(supabase, classroom_id: str, teacher_id: str):
     if not supabase.table('classrooms').select('classroom_id').eq('classroom_id', classroom_id).eq('teacher_id', teacher_id).limit(1).execute().data:
         raise HTTPException(status_code=404, detail="Classroom not found")
 
+def own_activity(supabase, activity_id: str, teacher_id: str) -> dict:
+    found = supabase.table('learning_activities').select('*').eq('activity_id', activity_id).eq('teacher_id', teacher_id).limit(1).execute().data
+    if not found:
+        raise HTTPException(status_code=404, detail="This activity no longer exists.")
+    return found[0]
+
 def own_students(supabase, student_ids: List[str], teacher_id: str) -> List[str]:
     """The ones who are in any of this teacher's classes."""
     classes = supabase.table('classrooms').select('classroom_id').eq('teacher_id', teacher_id).execute().data or []
@@ -935,11 +941,7 @@ async def update_activity(
     try:
         supabase = get_supabase_client()
         
-        # Verify activity belongs to teacher
-        activity_result = supabase.table('learning_activities').select('*').eq('activity_id', activity_id).eq('teacher_id', user['id']).single().execute()
-        
-        if not activity_result.data:
-            raise HTTPException(status_code=404, detail="Activity not found")
+        own_activity(supabase, activity_id, user['id'])
         
         # Update activity - always include all fields from request
         update_data = {
@@ -1013,51 +1015,29 @@ async def update_activity(
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+@router.get("/activities/{activity_id}/assignments")
+def count_assignments(activity_id: str, user: dict = Depends(get_current_teacher)):
+    """How many students have this activity, and how many have started it. Shown before a teacher deletes it."""
+    supabase = get_supabase_client()
+    own_activity(supabase, activity_id, user['id'])
+    rows = every_row(lambda: supabase.table('student_activities').select('student_activity_id, status').eq('activity_id', activity_id), 'student_activity_id')
+    return {'assigned': len(rows), 'started': sum(row['status'] in ('in_progress', 'completed', 'graded') for row in rows)}
+
 @router.delete("/activities/{activity_id}")
-async def delete_activity(
+def delete_activity(
     activity_id: str,
-    force: bool = Query(False, description="Force delete even if students are assigned"),
+    force: bool = Query(False, description="Must be true. Without it, nothing is deleted"),
     user: dict = Depends(get_current_teacher)
 ):
-    """Delete an activity and all its questions. Student assignments will also be deleted."""
-    try:
-        supabase = get_supabase_client()
-        
-        # Verify activity belongs to teacher
-        activity_result = supabase.table('learning_activities').select('*').eq('activity_id', activity_id).eq('teacher_id', user['id']).single().execute()
-        
-        if not activity_result.data:
-            raise HTTPException(status_code=404, detail="Activity not found")
-        
-        # Check if there are any student activities
-        student_activities_result = supabase.table('student_activities').select('student_activity_id, status').eq('activity_id', activity_id).execute()
-        student_count = len(student_activities_result.data) if student_activities_result.data else 0
-        
-        if student_count > 0 and not force:
-            # Check if any students have started/completed (not just assigned)
-            started_count = sum(1 for sa in (student_activities_result.data or []) if sa.get('status') in ['in_progress', 'completed', 'graded'])
-            
-            if started_count > 0:
-                raise HTTPException(
-                    status_code=400, 
-                    detail=f"Cannot delete activity: {started_count} student(s) have started or completed this activity. Use force=true to delete anyway (this will remove all student progress)."
-                )
-        
-        # Delete student activities first (if any)
-        if student_count > 0:
-            supabase.table('student_activities').delete().eq('activity_id', activity_id).execute()
-        
-        # Delete the activity (cascade will handle questions)
-        delete_result = supabase.table('learning_activities').delete().eq('activity_id', activity_id).eq('teacher_id', user['id']).execute()
-        
-        return {
-            "success": True,
-            "message": f"Activity deleted successfully. {student_count} student assignment(s) were also removed."
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    """Delete an activity, its questions and the work students have done on it."""
+    supabase = get_supabase_client()
+    own_activity(supabase, activity_id, user['id'])
+    # Pages opened before December 29, 2026 send a delete just to look for student work, before the teacher confirms
+    if not force:
+        raise HTTPException(status_code=409, detail="Nothing was deleted yet. Confirm to delete this activity and any student work on it.")
+    removed = supabase.table('student_activities').delete().eq('activity_id', activity_id).execute().data or []
+    supabase.table('learning_activities').delete().eq('activity_id', activity_id).eq('teacher_id', user['id']).execute()
+    return {"success": True, "message": f"Activity deleted. {len(removed)} student assignment(s) were also removed."}
 
 class GenerateActivityFromPromptRequest(BaseModel):
     classroom_id: str
