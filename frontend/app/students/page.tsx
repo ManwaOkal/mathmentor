@@ -37,10 +37,6 @@ const STEPS: DemoStep[] = [
 
 export default function StudentsPage() {
   return (
-    <DemoPage
-      title="Learn in just a few clicks"
-      notes={[{ paper: 'blue', sketch: 'peak', formula: 'flat' }]}
-      steps={STEPS}
-    />
+    <DemoPage title="MathMentor for students" titleHidden steps={STEPS} />
   )
 }
