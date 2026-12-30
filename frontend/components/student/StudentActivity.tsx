@@ -94,8 +94,13 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
 
   const { activeSeconds, resumeFrom } = useActiveTime(activityId, Boolean(activity) && !completed)
 
-  // Memoize session token to avoid repeated retrieval
-  const sessionToken = useMemo(() => session?.access_token || null, [session?.access_token])
+  // The sign-in is renewed about once an hour, in the middle of a lesson too. Requests read the latest token from
+  // a ref, so that a new one doesn't load the lesson again. Someone else signing in does.
+  const userId = session?.user.id
+  const token = useRef(session?.access_token)
+  useEffect(() => {
+    token.current = session?.access_token
+  }, [session?.access_token])
 
   // Helper: Convert messages to conversation history format
   const getConversationHistory = useCallback(() => toSavedHistory(messages), [messages])
@@ -158,7 +163,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
   const loadActivity = useCallback(async () => {
     setLoading(true)
     try {
-      const data = await api.getStudentActivity(activityId, sessionToken || undefined)
+      const data = await api.getStudentActivity(activityId, token.current)
       
       if (data && data.activity && data.student_activity) {
         setActivity({
@@ -213,7 +218,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
         } else {
           // No saved conversation - start fresh with introduction
           try {
-            const introResponse = await api.getActivityIntroduction(data.activity.activity_id, sessionToken || undefined)
+            const introResponse = await api.getActivityIntroduction(data.activity.activity_id, token.current)
             
             // Ensure we have valid introduction data
             if (introResponse && introResponse.trim() && !introResponse.includes('Welcome\n\n\n\nI\'m your')) {
@@ -252,8 +257,8 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
         
         if (data.student_activity.status === 'assigned') {
           try {
-            await api.startActivity(activityId, sessionToken || undefined)
-            const updatedData = await api.getStudentActivity(activityId, sessionToken || undefined)
+            await api.startActivity(activityId, token.current)
+            const updatedData = await api.getStudentActivity(activityId, token.current)
             if (updatedData && updatedData.student_activity) {
               setActivity({
                 ...updatedData.student_activity,
@@ -276,18 +281,18 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
     } finally {
       setLoading(false)
     }
-  }, [activityId, sessionToken, resumeFrom])
+  }, [activityId, resumeFrom])
 
   // Loaded on its own, because drafting a plan for an older activity takes a moment.
   // The lesson works without it.
   useEffect(() => {
-    if (!sessionToken) return
+    if (!userId || !token.current) return
     let current = true
-    api.getLessonPlan(activityId, sessionToken)
+    api.getLessonPlan(activityId, token.current)
       .then(plan => { if (current) setLessonPlan(plan) })
       .catch(() => {})
     return () => { current = false }
-  }, [activityId, sessionToken])
+  }, [activityId, userId])
 
   const loadActivityRef = useRef<string | null>(null)
   
@@ -303,7 +308,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
         loadActivityRef.current = null
       }
     }
-  }, [activityId, loadActivity])
+  }, [activityId, userId, loadActivity])
 
   useEffect(() => {
     scrollToBottom()
@@ -333,13 +338,13 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
 
   const studentActivityId = activity?.student_activity_id
   useEffect(() => {
-    if (!studentActivityId || completed || !sessionToken) return
+    if (!studentActivityId || completed || !userId) return
 
     const save = () => {
       const now = { messages: latestMessages.current, seconds: activeSeconds() }
       const saved = lastSaved.current
       if (now.messages.length === 0 || (saved?.messages === now.messages && saved.seconds === now.seconds)) return
-      api.saveConversation(studentActivityId, toSavedHistory(now.messages), sessionToken, now.seconds)
+      api.saveConversation(studentActivityId, toSavedHistory(now.messages), token.current, now.seconds)
         .then(() => { lastSaved.current = now })
         .catch(() => {})
     }
@@ -354,7 +359,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
       document.removeEventListener('visibilitychange', saveWhenHidden)
       save()
     }
-  }, [studentActivityId, completed, sessionToken, activeSeconds])
+  }, [studentActivityId, completed, userId, activeSeconds])
 
   const generateWelcomeMessage = () => {
     return `Hi! My name is MathMentor, your math tutor. I'm here to help you master mathematical concepts through conversation. Let's begin!`
@@ -387,7 +392,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
         current_phase: currentPhase,
         conversation_history: messagesSoFar.map(({ role, content }) => ({ role, content })),
         current_step: lessonStep
-      }, sessionToken || undefined)
+      }, token.current)
 
       // Set sending to false BEFORE adding the message to prevent double rendering
       setSending(false)
@@ -415,7 +420,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
 
       // Save conversation including the AI response
       try {
-        await api.saveConversation(activity!.student_activity_id, toSavedHistory([...messagesSoFar, aiMessage]), sessionToken || undefined, activeSeconds())
+        await api.saveConversation(activity!.student_activity_id, toSavedHistory([...messagesSoFar, aiMessage]), token.current, activeSeconds())
       } catch (error) {
         // Error occurred
       }
@@ -449,7 +454,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
       // Only assess if there's meaningful conversation (more than just intro)
       if (conversationHistory.length > 1 && userMessageCount > 0) {
         try {
-          const assessment = await api.assessUnderstanding(activity.activity_id, conversationHistory, sessionToken || undefined)
+          const assessment = await api.assessUnderstanding(activity.activity_id, conversationHistory, token.current)
           
           // Override if AI gave score but there's no actual math work
           if (!hasMathematicalWork || isJustGreetings) {
@@ -487,7 +492,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
       await api.completeConversationalActivity(
         activity.student_activity_id, 
         conversationHistory, 
-        sessionToken || undefined,
+        token.current,
         finalScore,
         finalFeedback,
         activeSeconds()
@@ -495,7 +500,7 @@ export default function StudentActivity({ activityId, view = 'default', onActivi
       
       // Reload activity to get updated status from server
       try {
-        const updatedData = await api.getStudentActivity(activityId, sessionToken || undefined)
+        const updatedData = await api.getStudentActivity(activityId, token.current)
         if (updatedData && updatedData.student_activity) {
           setActivity({
             ...updatedData.student_activity,

@@ -167,7 +167,8 @@ export default function ActivityList({ classroomId, onSelectActivity }: Activity
     // Cache is updated in loadActivities
   }
 
-  if (loading) {
+  // Later reloads leave the list on screen, and with it an activity that is being edited
+  if (loading && activities.length === 0) {
     return <div className="text-center text-slate-500 py-8 text-sm">Loading activities...</div>
   }
 
