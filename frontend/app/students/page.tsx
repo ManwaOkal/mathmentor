@@ -5,7 +5,7 @@ import StudentDemo from '@/components/landing/StudentScreens'
 const STEPS: DemoStep[] = [
   {
     title: 'Join Classroom',
-    text: 'Enter a simple code from your teacher to access assigned activities instantly.',
+    text: 'Enter the code from your school or teacher to open your lessons.',
     demo: <StudentDemo start="join" />,
     note: { paper: 'yellow', sketch: 'tangent', formula: 'power' },
   },

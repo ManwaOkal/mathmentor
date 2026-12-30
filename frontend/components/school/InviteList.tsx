@@ -16,12 +16,10 @@ interface InviteListProps {
   onCancel: (invite: SchoolInvite) => void
   /** Shows a short message, such as that a link was copied */
   say: (message: string) => void
-  /** More about someone, such as the classes waiting for them */
-  about?: (invite: SchoolInvite) => string
 }
 
 /** Links nobody has used yet, with ways to send each one. */
-export default function InviteList({ schoolName, invites, busy, onCancel, say, about }: InviteListProps) {
+export default function InviteList({ schoolName, invites, busy, onCancel, say }: InviteListProps) {
   const copy = (invite: SchoolInvite) => copyText(inviteLink(invite.code), () => say(`Link copied. Send it to ${invite.name}.`))
 
   return (
@@ -36,7 +34,6 @@ export default function InviteList({ schoolName, invites, busy, onCancel, say, a
                 {invite.name}
                 {invite.role === 'admin' && <AdministratorTag />}
               </div>
-              {about && <div className="text-sm text-slate-600 [overflow-wrap:anywhere]">{about(invite)}</div>}
               <div className="text-sm text-slate-600">Link works until {dayOf(invite.expires_at)}</div>
             </div>
             <div className="flex flex-wrap gap-2">

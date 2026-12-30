@@ -602,11 +602,12 @@ function StudentPageContent() {
                       <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 shadow-lg">
                         <div className="flex items-center justify-between mb-6">
                           <h2 className="text-xl font-semibold text-slate-900">
-                            Join a Classroom
+                            Join a Class
                           </h2>
                           <button
                             onClick={() => setShowJoin(false)}
-                            className="text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg p-1.5 transition-all duration-200 flex-shrink-0"
+                            aria-label="Close"
+                            className="text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg p-1.5 transition-all duration-200 flex-shrink-0"
                           >
                             <X className="w-5 h-5" />
                           </button>
@@ -657,13 +658,13 @@ function StudentPageContent() {
                       <BookOpen className="w-8 h-8 sm:w-12 sm:h-12 text-slate-400" />
                     </div>
                     <h3 className="text-lg sm:text-xl font-semibold text-slate-900 mb-2">No classrooms yet</h3>
-                    <p className="text-sm sm:text-base text-slate-600 mb-6 sm:mb-8">Join a classroom using the join code from your teacher</p>
+                    <p className="text-sm sm:text-base text-slate-600 mb-6 sm:mb-8">Enter the code from your school, then pick your class</p>
                     <button
                       onClick={() => setShowJoin(true)}
                       className="inline-flex items-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-all duration-200 font-medium shadow-sm hover:shadow-md text-sm sm:text-base"
                     >
                       <PlusCircle className="w-4 h-4 sm:w-5 sm:h-5" />
-                      Join Your First Classroom
+                      Enter Your Code
                     </button>
                   </div>
                 ) : (

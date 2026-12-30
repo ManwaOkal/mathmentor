@@ -122,7 +122,7 @@ function JoinClassroom({ onHome, onEnter }: { onHome: () => void; onEnter: () =>
   const ready = state.code === JOIN_CODE
   return (
     <div ref={ref} className="h-full">
-      <Screen label="A student types the join code from their teacher and joins the calculus classroom">
+      <Screen label="A student types their code and joins the calculus classroom">
         <AppBar user={STUDENT} onHome={onHome} />
         <div className="flex min-h-0 flex-1 items-center justify-center p-3">
           <div className={`${card} flex w-full flex-col items-center gap-3.5 p-5 text-center shadow-md sm:w-[290px] sm:gap-3`}>
@@ -135,7 +135,7 @@ function JoinClassroom({ onHome, onEnter }: { onHome: () => void; onEnter: () =>
             </span>
             <div>
               <div className="text-sm font-bold text-slate-900 sm:text-[15px]">{state.joined ? 'You’re in!' : 'Join a Classroom'}</div>
-              <div className="text-[12px] sm:text-xs">{state.joined ? OPTIMIZING.name : 'Enter the join code from your teacher'}</div>
+              <div className="text-[12px] sm:text-xs">{state.joined ? OPTIMIZING.name : 'Enter the code from your school or teacher'}</div>
             </div>
             <div
               className={`flex h-11 w-full items-center justify-center rounded-md border-2 font-mono text-sm tracking-[0.25em] transition-colors duration-300 sm:h-11 sm:text-lg ${

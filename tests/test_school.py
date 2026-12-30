@@ -1,4 +1,4 @@
-"""Tests for schools and their teachers. Uses a fake database: the rules inside the database are in migrations 016 to 019."""
+"""Tests for schools and their teachers. Uses a fake database: the rules inside the database are in migrations 016 to 020."""
 import copy
 import json
 import sys
@@ -12,11 +12,11 @@ from postgrest.exceptions import APIError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from api.routers import admin, school, teacher  # noqa: E402
+from api.routers import admin, school, student, teacher  # noqa: E402
 
 HEAD, JOY, SOLO, OTHER, OWNER, S1, S2, S3, NEW_SCHOOL = (f'{n * 8}-{n * 4}-4{n * 3}-8{n * 3}-{n * 12}' for n in '12345abcd')
-
-G9, G10, THEIR_GRADE, C9A = (f'{n * 8}-{n * 4}-4{n * 3}-8{n * 3}-{n * 12}' for n in '6789')
+C1, C2, C3, C4 = (f'{n * 8}-{n * 4}-4{n * 3}-8{n * 3}-{n * 12}' for n in '6789')
+FAY = 'f' * 8 + '-ffff-4fff-8fff-' + 'f' * 12
 RUN_IT = 'e' * 8 + '-eeee-4eee-8eee-' + 'e' * 12
 
 
@@ -39,6 +39,11 @@ class Query:
     def single(self): self.one = True; return self
     def insert(self, rows): self.do = rows if isinstance(rows, list) else [rows]; return self
     def delete(self): self.do = 'delete'; return self
+
+    def upsert(self, row, on_conflict, ignore_duplicates):
+        assert ignore_duplicates
+        same = lambda old: all(old[key] == row[key] for key in on_conflict.split(','))
+        return self if any(map(same, self.world['database'].setdefault(self.table, []))) else self.insert(row)
 
     def execute(self):
         if self.do and self.table == self.world['clash'].get('table'):
@@ -72,7 +77,7 @@ class Rpc:
 def world(monkeypatch):
     invite = {'school_id': S1, 'role': 'teacher', 'invited_by': HEAD, 'created_at': ago(days=1), 'expires_at': ago(days=-13), 'used_at': None}
     world = {'me': HEAD, 'refuse': None, 'clash': {}, 'calls': [], 'added': [], 'forgotten': [], 'database': {
-        'schools': [{'school_id': S1, 'name': 'Chavakali High School', 'created_at': ago(days=9)}, {'school_id': S2, 'name': 'Kisii School', 'created_at': ago(days=8)},
+        'schools': [{'school_id': S1, 'name': 'Chavakali High School', 'join_code': 'OURS01', 'created_at': ago(days=9)}, {'school_id': S2, 'name': 'Kisii School', 'join_code': 'THEM02', 'created_at': ago(days=8)},
                     {'school_id': S3, 'name': 'Nobody Yet', 'created_at': ago(days=1)}],
         'school_members': [
             {'user_id': JOY, 'school_id': S1, 'role': 'teacher', 'joined_at': ago(days=2)},
@@ -80,16 +85,15 @@ def world(monkeypatch):
             {'user_id': OTHER, 'school_id': S2, 'role': 'admin', 'joined_at': ago(days=9)},
         ],
         'users': [{'id': HEAD, 'name': 'Zawadi Head', 'email': 'z@x.y'}, {'id': JOY, 'name': 'Joy', 'email': 'j@x.y'}, {'id': OTHER, 'name': 'Other', 'email': 'o@x.y'}],
-        'school_grades': [{'grade_id': G9, 'school_id': S1, 'name': 'Grade 9'}, {'grade_id': G10, 'school_id': S1, 'name': 'Grade 10'}, {'grade_id': THEIR_GRADE, 'school_id': S2, 'name': 'Form 1'}],
-        'school_classes': [
-            {'class_id': C9A, 'school_id': S1, 'grade_id': G9, 'name': '9A', 'classroom_id': 'c1'}, {'class_id': 'k2', 'school_id': S1, 'grade_id': G9, 'name': '9B', 'classroom_id': None},
-            {'class_id': 'k3', 'school_id': S1, 'grade_id': G9, 'name': '9C', 'classroom_id': 'c4'}, {'class_id': 'k4', 'school_id': S2, 'grade_id': THEIR_GRADE, 'name': '1X', 'classroom_id': 'c3'},
+        'classrooms': [
+            {'classroom_id': C4, 'teacher_id': SOLO, 'name': 'No School', 'join_code': 'SOLO44'}, {'classroom_id': C1, 'teacher_id': JOY, 'name': 'Limits', 'join_code': 'JOY111'},
+            {'classroom_id': C2, 'teacher_id': JOY, 'name': 'algebra', 'join_code': 'JOY222'}, {'classroom_id': C3, 'teacher_id': OTHER, 'name': 'Theirs', 'join_code': 'OTH333'},
         ],
-        'classrooms': [{'classroom_id': 'c4', 'teacher_id': SOLO, 'join_code': 'GONE44'}, {'classroom_id': 'c1', 'teacher_id': JOY, 'join_code': 'JOY111'}, {'classroom_id': 'c2', 'teacher_id': JOY}, {'classroom_id': 'c3', 'teacher_id': OTHER}],
         'student_enrollments': [
-            {'enrollment_id': 'e1', 'classroom_id': 'c1', 'student_id': 'amy'}, {'enrollment_id': 'e2', 'classroom_id': 'c2', 'student_id': 'amy'},
-            {'enrollment_id': 'e3', 'classroom_id': 'c2', 'student_id': 'ben'}, {'enrollment_id': 'e4', 'classroom_id': 'c3', 'student_id': 'cat'},
+            {'enrollment_id': 'e1', 'classroom_id': C1, 'student_id': 'amy'}, {'enrollment_id': 'e2', 'classroom_id': C2, 'student_id': 'amy'},
+            {'enrollment_id': 'e3', 'classroom_id': C2, 'student_id': 'ben'}, {'enrollment_id': 'e4', 'classroom_id': C3, 'student_id': 'cat'},
         ],
+        'school_students': [{'school_id': S1, 'student_id': 'dan'}, {'school_id': S1, 'student_id': 'amy'}, {'school_id': S2, 'student_id': 'eve'}],
         'school_invites': [
             {**invite, 'invite_id': 'a' * 8 + '-aaaa-4aaa-8aaa-' + 'a' * 12, 'name': 'Open', 'code': 'OPEN'},
             {**invite, 'invite_id': 'i2', 'name': 'Used', 'code': 'USED', 'used_at': ago(hours=1)},
@@ -98,27 +102,28 @@ def world(monkeypatch):
             {**invite, 'invite_id': RUN_IT, 'name': 'New Head', 'code': 'RUN', 'school_id': S3, 'role': 'admin'},
             {**invite, 'invite_id': 'i6', 'name': 'Late Head', 'code': 'LATE', 'school_id': S3, 'role': 'admin', 'expires_at': ago(hours=1)},
         ],
-        'learning_activities': [{'activity_id': 'a1', 'teacher_id': JOY, 'classroom_id': 'c1'}],
+        'learning_activities': [{'activity_id': 'a1', 'teacher_id': JOY, 'classroom_id': C1}],
         'student_activities': [],
     }}
     database = type('Client', (), {'table': lambda _, name: Query(world, name), 'rpc': lambda _, name, values: Rpc(world, name, values)})
-    for module in (admin, school, teacher):
+    for module in (admin, school, student, teacher):
         monkeypatch.setattr(module, 'get_supabase_client', database)
     monkeypatch.setattr(school, 'verify_supabase_token', lambda token: {'id': world['me'], 'role': 'admin' if world['me'] == OWNER else 'teacher'} if token == 'good' else None)
     monkeypatch.setattr(school, 'forget_user', world['forgotten'].append)
     app = FastAPI()
     app.include_router(school.router)
     app.include_router(teacher.router)
+    app.include_router(student.router)
     app.include_router(admin.router)
     app.dependency_overrides[teacher.get_current_teacher] = lambda: {'id': world['me'], 'role': 'teacher'}
+    app.dependency_overrides[student.get_current_student] = lambda: {'id': world['me'], 'role': 'student'}
     world['send'] = TestClient(app, headers={'Authorization': 'Bearer good'}).request
     return world
 
 
 def test_everything_except_reading_an_invite_needs_a_sign_in(world):
-    for method, path in [('GET', ''), ('POST', '/invites'), ('DELETE', f'/invites/{JOY}'), ('POST', '/join'), ('PATCH', f'/members/{JOY}'), ('DELETE', f'/members/{JOY}'),
-                         ('POST', '/grades'), ('DELETE', f'/grades/{G9}'), ('POST', '/classes'), ('PUT', f'/classes/{C9A}/teacher'), ('DELETE', f'/classes/{C9A}')]:
-        body = {'name': 'Name', 'code': 'x', 'role': 'admin', 'grade_id': G9, 'names': ['9Z'], 'user_id': JOY} if method in ('POST', 'PATCH', 'PUT') else None
+    for method, path in [('GET', ''), ('POST', '/invites'), ('DELETE', f'/invites/{JOY}'), ('POST', '/join'), ('PATCH', f'/members/{JOY}'), ('DELETE', f'/members/{JOY}')]:
+        body = {'name': 'Name', 'code': 'x', 'role': 'admin'} if method in ('POST', 'PATCH') else None
         for sent in ('Bearer bad', ''):
             assert world['send'](method, '/api/school' + path, json=body, headers={'Authorization': sent}).status_code == 401
     assert not world['added'] and not world['calls'] and len(world['database']['school_invites']) == 6
@@ -126,8 +131,10 @@ def test_everything_except_reading_an_invite_needs_a_sign_in(world):
 
 def test_an_administrator_sees_their_own_school(world):
     seen = world['send']('GET', '/api/school').json()
-    assert seen['school'] == {'school_id': S1, 'name': 'Chavakali High School'} and seen['role'] == 'admin' and seen['user_id'] == HEAD
-    assert [(person['name'], person['role'], person['classes'], person['students']) for person in seen['people']] == [('Zawadi Head', 'admin', 0, 0), ('Joy', 'teacher', 2, 2)]
+    assert seen['school'] == {'school_id': S1, 'name': 'Chavakali High School', 'join_code': 'OURS01'} and seen['role'] == 'admin' and seen['user_id'] == HEAD
+    assert [(person['name'], person['role'], person['classes']) for person in seen['people']] == [
+        ('Zawadi Head', 'admin', []),
+        ('Joy', 'teacher', [{'classroom_id': C2, 'name': 'algebra', 'students': 2}, {'classroom_id': C1, 'name': 'Limits', 'students': 1}])]
     assert [invite['code'] for invite in seen['invites']] == ['OPEN']
 
 
@@ -193,8 +200,8 @@ def test_changing_and_removing_people(world):
 def test_teachers_can_only_add_to_their_own_classes_and_students(world):
     world['me'] = JOY
     lesson = {'title': 'T', 'topic': 'Limits', 'description': 'D', 'difficulty': 'beginner', 'teaching_style': 'guided', 'estimated_time_minutes': 10}
-    assert world['send']('POST', '/api/teacher/activities/conversational', json={**lesson, 'classroom_id': 'c3'}).status_code == 404
-    upload = world['send']('POST', '/api/teacher/documents/upload', files={'file': ('a.txt', b'x')}, data={'metadata': json.dumps({'classroom_id': 'c3'})})
+    assert world['send']('POST', '/api/teacher/activities/conversational', json={**lesson, 'classroom_id': C3}).status_code == 404
+    upload = world['send']('POST', '/api/teacher/documents/upload', files={'file': ('a.txt', b'x')}, data={'metadata': json.dumps({'classroom_id': C3})})
     assert upload.status_code == 404 and not world['added']
     answer = world['send']('POST', '/api/teacher/activities/assign', json={'activity_id': 'a1', 'student_ids': ['amy', 'cat', 'amy', 'ben']})
     assert answer.json()['assigned_count'] == 2
@@ -205,7 +212,7 @@ def test_nothing_is_deleted_until_the_teacher_confirms(world):
     world['me'] = JOY
     lessons, work = world['database']['learning_activities'], world['database']['student_activities']
     work += [{'student_activity_id': 'w1', 'activity_id': 'a1', 'status': 'completed'}, {'student_activity_id': 'w2', 'activity_id': 'a1', 'status': 'assigned'}, {'student_activity_id': 'w3', 'activity_id': 'a2', 'status': 'assigned'}]
-    lessons.append({'activity_id': 'a2', 'teacher_id': OTHER, 'classroom_id': 'c3'})
+    lessons.append({'activity_id': 'a2', 'teacher_id': OTHER, 'classroom_id': C3})
     # Looking, or an old page's trial delete, leaves everything alone
     assert world['send']('GET', '/api/teacher/activities/a1/assignments').json() == {'assigned': 2, 'started': 1}
     early = world['send']('DELETE', '/api/teacher/activities/a1?force=false')
@@ -219,7 +226,7 @@ def test_nothing_is_deleted_until_the_teacher_confirms(world):
 
 def test_an_activity_that_is_gone_or_someone_elses(world):
     world['me'] = JOY
-    world['database']['learning_activities'].append({'activity_id': 'a2', 'teacher_id': OTHER, 'classroom_id': 'c3'})
+    world['database']['learning_activities'].append({'activity_id': 'a2', 'teacher_id': OTHER, 'classroom_id': C3})
     for method, path in [('DELETE', '/a9?force=true'), ('DELETE', '/a2?force=true'), ('GET', '/a9/assignments'), ('GET', '/a2/assignments')]:
         answer = world['send'](method, f'/api/teacher/activities{path}')
         assert (answer.status_code, answer.json()['detail']) == (404, 'This activity no longer exists.')
@@ -275,74 +282,64 @@ def test_administrator_links(world):
     assert [invite['name'] for invite in world['database']['school_invites']] == ['Open', 'Used', 'Old', 'Theirs', 'Late Head', 'Second Head']
 
 
-def test_an_administrator_sees_the_grades_and_classes(world):
-    grades = world['send']('GET', '/api/school').json()['grades']
-    assert [(grade['name'], [row['name'] for row in grade['classes']]) for grade in grades] == [('Grade 9', ['9A', '9B', '9C']), ('Grade 10', [])]
-    taught, waiting, left = grades[0]['classes']
-    assert taught == {'class_id': C9A, 'name': '9A', 'teacher_id': JOY, 'teacher_left': False, 'join_code': 'JOY111', 'students': 1, 'invite_id': None}
-    assert waiting == {'class_id': 'k2', 'name': '9B', 'teacher_id': None, 'teacher_left': False, 'join_code': None, 'students': 0, 'invite_id': None}
-    assert left['teacher_id'] is None and left['teacher_left'] is True
-    world['me'] = JOY
+def test_students_are_counted_once_and_staff_never(world):
+    count = lambda: world['send']('GET', '/api/school').json()['students']
+    # Amy and Ben are in Joy's classes, Amy also used the school's code, and Dan has only done that
+    assert count() == 3
+    world['database']['school_students'] += [{'school_id': S1, 'student_id': JOY}]
+    world['database']['student_enrollments'] += [{'enrollment_id': 'e5', 'classroom_id': C1, 'student_id': HEAD}]
+    assert count() == 3
+    # Once Joy leaves, only the two who used the school's code still count
+    world['database']['school_students'].pop()
+    world['database']['school_members'] = [member for member in world['database']['school_members'] if member['user_id'] != JOY]
+    assert count() == 2
+
+
+def test_grades_are_gone(world):
+    for method, path in [('POST', '/grades'), ('DELETE', f'/grades/{C1}'), ('POST', '/classes'), ('PUT', f'/classes/{C1}/teacher'), ('DELETE', f'/classes/{C1}')]:
+        assert world['send'](method, '/api/school' + path, json={}).status_code == 404
     assert 'grades' not in world['send']('GET', '/api/school').json()
 
 
-def test_adding_grades_and_classes(world):
-    assert world['send']('POST', '/api/school/grades', json={'name': '  Form   2 '}).status_code == 200
-    assert world['send']('POST', '/api/school/classes', json={'grade_id': G10, 'names': ['10A', ' 10  B ', '10a']}).status_code == 200
-    assert world['added'] == [
-        ('school_grades', [{'school_id': S1, 'name': 'Form 2'}]),
-        ('school_classes', [{'school_id': S1, 'grade_id': G10, 'name': '10a'}, {'school_id': S1, 'grade_id': G10, 'name': '10 B'}])]
-    for path, body in [('/grades', {'name': ' '}), ('/grades', {'name': 'x' * 61}), ('/classes', {'grade_id': G10, 'names': []}), ('/classes', {'grade_id': G10, 'names': [' ']}),
-                       ('/classes', {'grade_id': G10, 'names': ['x'] * 41}), ('/classes', {'grade_id': 'nope', 'names': ['x']})]:
-        assert world['send']('POST', '/api/school' + path, json=body).status_code == 422
-    # Another school's grade
-    assert world['send']('POST', '/api/school/classes', json={'grade_id': THEIR_GRADE, 'names': ['1Y']}).status_code == 404
-    assert len(world['added']) == 2
+def join(world, code):
+    return world['send']('POST', '/api/student/classrooms/join', json={'join_code': code})
 
 
-def test_names_already_taken_and_grades_in_use_are_explained(world):
-    world['clash'] = {'table': 'school_grades', 'code': '23505'}
-    refused = world['send']('POST', '/api/school/grades', json={'name': 'Grade 9'})
-    assert refused.status_code == 409 and refused.json()['detail'] == 'Grade 9 is already on your list.'
-    world['clash'] = {'table': 'school_classes', 'code': '23505'}
-    assert world['send']('POST', '/api/school/classes', json={'grade_id': G9, 'names': ['9A']}).status_code == 409
-    world['clash'] = {'table': 'school_grades', 'code': '23503'}
-    assert 'still has classes' in world['send']('DELETE', f'/api/school/grades/{G9}').json()['detail']
+def test_a_student_joins_their_school_then_picks_a_class(world):
+    world['me'] = FAY
+    assert world['send']('GET', '/api/student/schools').json() == []
+    for _ in range(2):
+        assert join(world, ' ours01 ').json() == {'school_id': S1, 'school_name': 'Chavakali High School'}
+    assert [row for row in world['database']['school_students'] if row['student_id'] == FAY] == [{'school_id': S1, 'student_id': FAY}]
+    offered = [{'classroom_id': C2, 'name': 'algebra', 'teacher': 'Joy', 'joined': False}, {'classroom_id': C1, 'name': 'Limits', 'teacher': 'Joy', 'joined': False}]
+    assert world['send']('GET', '/api/student/schools').json() == [{'school_id': S1, 'name': 'Chavakali High School', 'classes': offered}]
+    for _ in range(2):
+        assert world['send']('POST', f'/api/student/classrooms/{C1}/join').json() == {'classroom_id': C1, 'classroom_name': 'Limits'}
+    assert [row['classroom_id'] for row in world['database']['student_enrollments'] if row['student_id'] == FAY] == [C1]
+    # The lessons the class already has come with it
+    assert [row['activity_id'] for row in world['database']['student_activities']] == ['a1']
+    assert [row['joined'] for row in world['send']('GET', '/api/student/schools').json()[0]['classes']] == [False, True]
 
 
-def test_deleting_a_grade_stays_inside_the_school(world):
-    assert world['send']('DELETE', f'/api/school/grades/{THEIR_GRADE}').status_code == 200
-    assert world['send']('DELETE', f'/api/school/grades/{G10}').status_code == 200
-    assert [grade['name'] for grade in world['database']['school_grades']] == ['Grade 9', 'Form 1']
+def test_a_class_code_still_works_and_a_wrong_one_is_explained(world):
+    world['me'] = FAY
+    assert join(world, 'joy111').json() == {'classroom_id': C1, 'classroom_name': 'Limits'}
+    assert world['send']('GET', '/api/student/schools').json() == []
+    wrong = join(world, 'NOPE99')
+    assert wrong.status_code == 404 and wrong.json()['detail'] == "We couldn't find that code. Please check it and try again."
 
 
-def test_choosing_a_teacher_and_deleting_a_class(world):
-    assert world['send']('PUT', f'/api/school/classes/{C9A}/teacher', json={'user_id': JOY}).status_code == 200
-    assert world['send']('DELETE', f'/api/school/classes/{C9A}').status_code == 200
-    assert world['calls'] == [('set_class_teacher', {'p_admin_id': HEAD, 'p_class_id': C9A, 'p_teacher_id': JOY}), ('delete_school_class', {'p_admin_id': HEAD, 'p_class_id': C9A})]
-    for reason, status in [('class_not_found', 404), ('class_in_use', 409), ('not_school_admin', 403)]:
-        world['refuse'] = reason
-        assert world['send']('DELETE', f'/api/school/classes/{C9A}').status_code == status
+def test_classes_can_only_be_picked_at_your_own_school(world):
+    for person, classroom in [('dan', C3), ('dan', C4), (FAY, C1), ('eve', C1), ('dan', S1)]:
+        world['me'] = person
+        assert world['send']('POST', f'/api/student/classrooms/{classroom}/join').status_code == 404
+    assert world['send']('POST', '/api/student/classrooms/nope/join').status_code == 422
+    assert not world['added']
 
 
-def test_choosing_someone_who_has_not_joined_yet(world):
-    opened, theirs = (letter * 8 + f'-{letter * 4}-4{letter * 3}-8{letter * 3}-' + letter * 12 for letter in 'ab')
-    path, waiting = f'/api/school/classes/{C9A}/teacher', world['database']['school_classes'][1]
-    assert world['send']('PUT', path, json={'invite_id': opened}).status_code == 200
-    assert world['calls'] == [('plan_class_teacher', {'p_admin_id': HEAD, 'p_class_id': C9A, 'p_invite_id': opened})]
-    for body in ({}, {'user_id': JOY, 'invite_id': opened}, {'invite_id': 'nope'}):
-        assert world['send']('PUT', path, json=body).status_code == 422
-    assert len(world['calls']) == 1
-    # Used, expired and other schools' invites don't count, and neither does one for a class that has a teacher
-    for invite, seen in ((opened, opened), ('i2', None), ('i3', None), (theirs, None)):
-        waiting['invite_id'] = world['database']['school_classes'][0]['invite_id'] = invite
-        taught, planned, _ = world['send']('GET', '/api/school').json()['grades'][0]['classes']
-        assert planned['invite_id'] == seen and planned['teacher_id'] is None and taught['invite_id'] is None
-
-
-def test_teachers_cannot_change_grades_or_classes(world):
-    world['me'], before = JOY, copy.deepcopy(world['database'])
-    assert world['send']('POST', '/api/school/grades', json={'name': 'Mine'}).status_code == 403
-    assert world['send']('DELETE', f'/api/school/grades/{G10}').status_code == 403
-    assert world['send']('POST', '/api/school/classes', json={'grade_id': G9, 'names': ['Mine']}).status_code == 403
-    assert world['database'] == before
+def test_two_schools_keep_their_classes_apart(world):
+    world['me'] = FAY
+    for code in ('THEM02', 'OURS01'):
+        assert join(world, code).status_code == 200
+    seen = world['send']('GET', '/api/student/schools').json()
+    assert [(item['name'], [row['name'] for row in item['classes']]) for item in seen] == [('Chavakali High School', ['algebra', 'Limits']), ('Kisii School', ['Theirs'])]

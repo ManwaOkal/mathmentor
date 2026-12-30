@@ -1,151 +1,162 @@
 'use client'
 
-import { useState } from 'react'
-import { Users, CheckCircle, AlertCircle, Copy } from 'lucide-react'
+import { useCallback, useEffect, useId, useState } from 'react'
+import { AlertCircle, Check, Copy } from 'lucide-react'
 import { api } from '@/lib/api'
-import { useAuth } from '@/lib/auth/useAuth'
+import { StudentSchool, requestMessage } from '@/lib/school'
 
 interface JoinClassroomProps {
-  onJoinSuccess?: (classroomId: string) => void
-  onClose?: () => void
+  onJoinSuccess: (classroomId: string) => void
 }
 
-export default function JoinClassroom({ onJoinSuccess, onClose }: JoinClassroomProps) {
-  const { user, session } = useAuth()
-  const [joinCode, setJoinCode] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
+/** Takes a school's code and shows its classes to pick from. A class's own code goes straight in. */
+export default function JoinClassroom({ onJoinSuccess }: JoinClassroomProps) {
+  const id = useId()
+  const [code, setCode] = useState('')
+  // Null until they have loaded
+  const [schools, setSchools] = useState<StudentSchool[] | null>(null)
+  // Someone already at a school rarely needs another code
+  const [another, setAnother] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
 
-  const handleJoin = async () => {
-    if (!joinCode.trim()) {
-      setError('Please enter a join code')
-      return
-    }
+  const loadSchools = useCallback(async () => setSchools(await api.getStudentSchools()), [])
 
-    setLoading(true)
-    setError(null)
-    setSuccess(null)
+  useEffect(() => {
+    // Without the list there is still the box for a code
+    loadSchools().catch(() => setSchools([]))
+  }, [loadSchools])
 
+  const attempt = async (request: () => Promise<void>) => {
+    setError('')
+    setBusy(true)
     try {
-      // Check if user is logged in
-      if (!user || !session) {
-        setError('Please log in first. Go to the home page and sign in.')
-        setLoading(false)
-        return
-      }
-
-      const sessionToken = session.access_token
-      const result = await api.joinClassroom(joinCode.trim().toUpperCase(), sessionToken)
-      
-      setSuccess(`Successfully joined: ${result.classroom_name || 'classroom'}`)
-      setJoinCode('')
-      
-      if (onJoinSuccess) {
-        onJoinSuccess(result.classroom_id)
-      }
-
-      // Clear success message after 3 seconds
-      setTimeout(() => {
-        setSuccess(null)
-      }, 3000)
-    } catch (error: any) {
-      // Error occurred
-      const errorMessage = error?.message || error?.detail || 'Failed to join classroom. Please check the join code and try again.'
-      setError(errorMessage)
+      await request()
+    } catch (problem) {
+      setError(requestMessage(problem))
     } finally {
-      setLoading(false)
+      setBusy(false)
     }
   }
 
-  const handlePaste = async () => {
+  const enterCode = (event: React.FormEvent) => {
+    event.preventDefault()
+    attempt(async () => {
+      const joined = await api.joinClassroom(code.trim().toUpperCase())
+      if ('classroom_id' in joined) return onJoinSuccess(joined.classroom_id)
+      await loadSchools()
+      setCode('')
+      setAnother(false)
+    })
+  }
+
+  const pick = (classroomId: string) =>
+    attempt(async () => {
+      await api.joinSchoolClass(classroomId)
+      onJoinSuccess(classroomId)
+    })
+
+  const paste = async () => {
     try {
-      const text = await navigator.clipboard.readText()
-      setJoinCode(text.trim().toUpperCase())
-    } catch (err) {
-      // Error occurred
+      setCode((await navigator.clipboard.readText()).trim().toUpperCase().slice(0, 10))
+    } catch {
+      // The browser said no, so the code can still be typed
     }
+  }
+
+  if (!schools) {
+    return (
+      <div role="status" className="flex justify-center py-10">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-slate-900"></div>
+        <span className="sr-only">Loading</span>
+      </div>
+    )
   }
 
   return (
-    <div className="w-full">
-      <div className="flex items-center justify-center mb-6">
-        <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center">
-          <Users className="w-8 h-8 text-slate-700" />
-        </div>
-      </div>
-      
-      <p className="text-slate-600 text-center mb-8 text-sm sm:text-base">
-        Enter the join code provided by your teacher
-      </p>
+    <div className="space-y-6">
+      {schools.map((school) => (
+        <section key={school.school_id} aria-labelledby={`${id}-${school.school_id}`}>
+          <h3 id={`${id}-${school.school_id}`} className="font-semibold text-slate-900 [overflow-wrap:anywhere]">{school.name}</h3>
+          {school.classes.length ? (
+            <>
+              <p className="mt-1 text-sm text-slate-600">Pick your class</p>
+              <ul className="mt-3 max-h-80 divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200">
+                {school.classes.map((row) => (
+                  <li key={row.classroom_id} className="flex items-center gap-3 px-4 py-3">
+                    <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                      <div className="font-medium text-slate-900">{row.name}</div>
+                      <div className="text-sm text-slate-600">{row.teacher}</div>
+                    </div>
+                    {row.joined ? (
+                      <span className="inline-flex items-center gap-1 text-sm font-medium text-green-800">
+                        <Check className="h-4 w-4" />
+                        Joined
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => pick(row.classroom_id)}
+                        aria-label={`Join ${row.name} with ${row.teacher}`}
+                        className="min-h-[44px] rounded-lg bg-slate-900 px-4 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        Join
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="mt-1 text-sm text-slate-600">You&apos;re in. Your teachers haven&apos;t added their classes yet, so please come back soon.</p>
+          )}
+        </section>
+      ))}
 
-      <div className="space-y-6">
-        {/* Join Code Input */}
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-3 text-center">
-            Join Code
-          </label>
+      {error && (
+        <div role="alert" className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0" />
+          {error}
+        </div>
+      )}
+
+      {schools.length > 0 && !another ? (
+        <button type="button" onClick={() => setAnother(true)} className="py-2 text-sm font-medium text-slate-900 underline underline-offset-2 hover:text-slate-700">
+          Have another code?
+        </button>
+      ) : (
+        <form onSubmit={enterCode}>
+          <label htmlFor={id} className="mb-3 block text-sm text-slate-700">Enter the code from your school or teacher</label>
           <div className="relative">
             <input
+              id={id}
               type="text"
-              value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+              value={code}
+              onChange={(event) => setCode(event.target.value.toUpperCase())}
               placeholder="ABC123"
               maxLength={10}
-              className="w-full px-4 py-4 pr-12 border-2 border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900 uppercase font-mono text-center text-xl tracking-widest transition-all bg-slate-50 focus:bg-white"
-              disabled={loading}
+              required
+              autoFocus={another}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              disabled={busy}
+              className="w-full rounded-xl border-2 border-slate-300 bg-white px-4 py-3.5 pr-12 text-center font-mono text-xl uppercase tracking-widest text-slate-900 transition-colors placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
             />
-            <button
-              onClick={handlePaste}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-all"
-              title="Paste from clipboard"
-              type="button"
-            >
-              <Copy className="w-4 h-4" />
+            <button type="button" onClick={paste} aria-label="Paste the code" title="Paste the code" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900">
+              <Copy className="h-4 w-4" />
             </button>
           </div>
-        </div>
-
-        {/* Error Message */}
-        {error && (
-          <div className="flex items-start space-x-3 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700">
-            <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-            <span className="text-sm flex-1">{error}</span>
-          </div>
-        )}
-
-        {/* Success Message */}
-        {success && (
-          <div className="flex items-start space-x-3 p-4 bg-green-50 border border-green-200 rounded-xl text-green-700">
-            <CheckCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-            <span className="text-sm flex-1">{success}</span>
-          </div>
-        )}
-
-        {/* Join Button */}
-        <button
-          onClick={handleJoin}
-          disabled={loading || !joinCode.trim()}
-          className="w-full px-6 py-3.5 bg-slate-900 text-white rounded-xl hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all font-semibold shadow-md hover:shadow-lg text-base"
-        >
-          {loading ? (
-            <span className="flex items-center justify-center gap-2">
-              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-              Joining...
-            </span>
-          ) : (
-            'Join Classroom'
-          )}
-        </button>
-      </div>
-
-      {/* Instructions */}
-      <div className="mt-8 pt-6 border-t border-slate-200">
-        <p className="text-xs text-slate-500 text-center">
-          Don't have a join code? Ask your teacher for the classroom join code.
-        </p>
-      </div>
+          <button
+            type="submit"
+            disabled={busy || !code.trim()}
+            className="mt-4 min-h-[44px] w-full rounded-xl bg-slate-900 px-6 py-3 font-semibold text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {busy ? 'Please wait...' : 'Continue'}
+          </button>
+        </form>
+      )}
     </div>
   )
 }
-

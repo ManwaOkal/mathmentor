@@ -801,7 +801,7 @@ export default function AnalyticsDashboard({ classroomId, classroomName }: Analy
             </div>
             <p className="text-sm text-slate-600 mb-1">{loadFailed ? "We couldn't load this class" : 'No students yet'}</p>
             <p className="text-xs text-slate-500">
-              {loadFailed ? 'Please try again in a moment.' : 'Progress appears here once students join with your class code'}
+              {loadFailed ? 'Please try again in a moment.' : 'Progress appears here once students join your class'}
             </p>
             {loadFailed && (
               <button type="button" onClick={fetchAnalytics} className="mt-4 text-sm font-medium text-slate-900 underline">Try again</button>

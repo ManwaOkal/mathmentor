@@ -4,9 +4,11 @@ Student API endpoints for activities and progress.
 from fastapi import APIRouter, HTTPException, Depends, Header
 from pydantic import BaseModel
 from typing import List, Optional, Dict, Any
+from uuid import UUID
 import json
 import os
 import re
+from api.routers.school import classes_of, people
 from lib.supabase_client import get_supabase_client
 from lib.auth_helpers import get_user_role, is_student, UserRole
 from rag_engine.generator import ResponseGenerator
@@ -15,7 +17,7 @@ from rag_engine.document_prompts import format_document_specific_tutor_prompt
 from rag_engine.finetuned_prompts import format_activity_specific_finetuned_prompt
 from tutoring.lesson import clamp_step, draft_plan, lesson_instructions, read_plan, split_reply
 from tutoring.notes import notes_for_activity, notes_instructions, notes_text, searches_for
-from tutoring.progress import now, saved_progress
+from tutoring.progress import every_row, now, saved_progress
 from utils.latex_fixer import fix_latex_formatting
 
 router = APIRouter(prefix="/api/student", tags=["student"])
@@ -99,7 +101,7 @@ async def join_classroom(
     request: JoinClassroomRequest,
     user: dict = Depends(get_current_student)
 ):
-    """Join a classroom using join code."""
+    """Join with a code: a class's own, or the one for the whole school."""
     try:
         supabase = get_supabase_client()
         
@@ -124,62 +126,67 @@ async def join_classroom(
             # But log it for debugging
             print(f"Warning: ensure_user_exists RPC failed (might not exist): {rpc_error}")
         
-        # Find classroom by join code
-        classroom_result = supabase.table('classrooms').select('*').eq('join_code', request.join_code.upper()).single().execute()
+        code = request.join_code.strip().upper()
+        classrooms = supabase.table('classrooms').select('classroom_id, name').eq('join_code', code).limit(1).execute().data
+        if classrooms:
+            return enroll(supabase, user['id'], classrooms[0])
         
-        if not classroom_result.data:
-            raise HTTPException(status_code=404, detail="Invalid join code")
-        
-        classroom = classroom_result.data
-        
-        # Check if already enrolled
-        existing = supabase.table('student_enrollments').select('*').eq('classroom_id', classroom['classroom_id']).eq('student_id', user['id']).execute()
-        
-        if existing.data:
-            return {
-                "message": "Already enrolled in this classroom",
-                "classroom_id": classroom['classroom_id'],
-                "classroom_name": classroom['name']
-            }
-        
-        # Create enrollment
-        try:
-            enrollment_result = supabase.table('student_enrollments').insert({
-                'classroom_id': classroom['classroom_id'],
-                'student_id': user['id']
-            }).execute()
-        except Exception as insert_error:
-            error_str = str(insert_error)
-            # Check for foreign key constraint error
-            if 'foreign key constraint' in error_str.lower() or '23503' in error_str:
-                raise HTTPException(
-                    status_code=500,
-                    detail=f"Student user not found in database. Please run migration 004_fix_teacher_user_creation.sql. Error: {error_str}"
-                )
-            raise
-        
-        if not enrollment_result.data:
-            raise HTTPException(status_code=500, detail="Failed to join classroom")
-        
-        # Automatically assign existing classroom activities to the new student
-        classroom_id = classroom['classroom_id']
-        assigned_activities_count = sync_classroom_activities_for_student(supabase, user['id'], classroom_id)
-        
-        if assigned_activities_count > 0:
-            print(f"Auto-assigned {assigned_activities_count} activities to new student {user['id']} in classroom {classroom_id}")
-        
-        return {
-            "message": "Successfully joined classroom",
-            "classroom_id": classroom['classroom_id'],
-            "classroom_name": classroom['name'],
-            "activities_assigned": assigned_activities_count
-        }
+        # Not a class's code, so perhaps their school's
+        schools = supabase.table('schools').select('school_id, name').eq('join_code', code).limit(1).execute().data
+        if not schools:
+            raise HTTPException(status_code=404, detail="We couldn't find that code. Please check it and try again.")
+        supabase.table('school_students').upsert(
+            {'school_id': schools[0]['school_id'], 'student_id': user['id']}, on_conflict='school_id,student_id', ignore_duplicates=True
+        ).execute()
+        return {'school_id': schools[0]['school_id'], 'school_name': schools[0]['name']}
     except HTTPException:
         raise
     except Exception as e:
-        import traceback
-        error_detail = f"{str(e)}\n\nTraceback:\n{traceback.format_exc()}"
-        raise HTTPException(status_code=500, detail=error_detail)
+        print(f"Error joining with a code: {e}")
+        raise HTTPException(status_code=500, detail="We couldn't join you just now. Please try again in a minute.")
+
+def enroll(supabase, student_id: str, classroom: dict) -> dict:
+    """Put a student in a class, with the lessons it already has."""
+    classroom_id = classroom['classroom_id']
+    if not supabase.table('student_enrollments').select('enrollment_id').eq('classroom_id', classroom_id).eq('student_id', student_id).execute().data:
+        supabase.table('student_enrollments').insert({'classroom_id': classroom_id, 'student_id': student_id}).execute()
+        sync_classroom_activities_for_student(supabase, student_id, classroom_id)
+    return {'classroom_id': classroom_id, 'classroom_name': classroom['name']}
+
+def schools_joined(supabase, student_id: str) -> List[dict]:
+    """The schools whose code this student has entered, each with the classes its teachers have made."""
+    ids = [row['school_id'] for row in supabase.table('school_students').select('school_id').eq('student_id', student_id).execute().data or []]
+    if not ids:
+        return []
+    schools = supabase.table('schools').select('school_id, name').in_('school_id', ids).execute().data or []
+    found = []
+    for school in sorted(schools, key=lambda school: school['name'].casefold()):
+        teachers = people(supabase, every_row(lambda: supabase.table('school_members').select('user_id, school_id, role, joined_at').eq('school_id', school['school_id']), 'user_id'))
+        names = {teacher['user_id']: teacher['name'] for teacher in teachers}
+        found.append({**school, 'classes': [{**row, 'teacher': names[row['teacher_id']]} for row in classes_of(supabase, list(names))]})
+    return found
+
+@router.get("/schools")
+def get_student_schools(user: dict = Depends(get_current_student)):
+    """The classes this student can pick from, and which ones they are in."""
+    supabase = get_supabase_client()
+    schools = schools_joined(supabase, user['id'])
+    enrolled = {row['classroom_id'] for row in supabase.table('student_enrollments').select('classroom_id').eq('student_id', user['id']).execute().data or []}
+    return [{
+        'school_id': school['school_id'],
+        'name': school['name'],
+        'classes': [{'classroom_id': row['classroom_id'], 'name': row['name'], 'teacher': row['teacher'], 'joined': row['classroom_id'] in enrolled} for row in school['classes']],
+    } for school in schools]
+
+@router.post("/classrooms/{classroom_id}/join")
+def join_school_class(classroom_id: UUID, user: dict = Depends(get_current_student)):
+    """Join a class at a school the student belongs to. No class code needed."""
+    supabase = get_supabase_client()
+    for school in schools_joined(supabase, user['id']):
+        for row in school['classes']:
+            if row['classroom_id'] == str(classroom_id):
+                return enroll(supabase, user['id'], row)
+    raise HTTPException(status_code=404, detail="This class is no longer at your school.")
 
 @router.get("/classrooms")
 async def get_student_classrooms(user: dict = Depends(get_current_student)):

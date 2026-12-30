@@ -10,7 +10,7 @@ export type AccountMode = 'signin' | 'signup' | 'forgot'
 
 export const ACCOUNT_TITLES: Record<AccountMode, { title: string; subtitle: string }> = {
   signin: { title: 'Welcome Back', subtitle: 'Sign in to continue to your portal' },
-  signup: { title: 'Create a Student Account', subtitle: "Then join your class with your teacher's code" },
+  signup: { title: 'Create a Student Account', subtitle: "Then enter your school's code to join your class" },
   forgot: { title: 'Reset Your Password', subtitle: "We'll email you a link to choose a new one" }
 }
 

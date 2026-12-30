@@ -8,8 +8,8 @@ export interface SchoolPerson {
   email: string
   role: 'admin' | 'teacher'
   joined_at: string
-  classes: number
-  students: number
+  /** The ones they have made, by name */
+  classes: { classroom_id: string; name: string; students: number }[]
 }
 
 export interface SchoolInvite {
@@ -27,11 +27,11 @@ interface School {
 }
 
 export interface AdminSchool {
-  school: School
+  school: School & { join_code: string }
   role: 'admin'
   user_id: string
   people: SchoolPerson[]
-  grades: SchoolGrade[]
+  students: number
   invites: SchoolInvite[]
 }
 
@@ -40,23 +40,9 @@ export type MySchool =
   | { school: School; role: 'teacher'; admins: { name: string; email: string }[] }
   | AdminSchool
 
-export interface SchoolClass {
-  class_id: string
-  name: string
-  /** Empty when nobody at the school teaches it */
-  teacher_id: string | null
-  teacher_left: boolean
-  /** The invite of someone who will teach it once they join */
-  invite_id: string | null
-  /** Comes with the class's first teacher */
-  join_code: string | null
-  students: number
-}
-
-export interface SchoolGrade {
-  grade_id: string
-  name: string
-  classes: SchoolClass[]
+/** A school a student has joined, with the classes they can pick from */
+export interface StudentSchool extends School {
+  classes: { classroom_id: string; name: string; teacher: string; joined: boolean }[]
 }
 
 /** A school as the site administrator sees it */
@@ -84,6 +70,9 @@ export const inviteMessage = (schoolName: string, invite: SchoolInvite) =>
     invite.role === 'admin' ? `${schoolName} is ready on MathMentor. Use this link to run it and invite your teachers` : `join ${schoolName} on MathMentor as a teacher`
   }: ${inviteLink(invite.code)}\n\nThe link works once, until ${dayOf(invite.expires_at)}.`
 
+export const studentMessage = (school: AdminSchool['school']) =>
+  `Join ${school.name} on MathMentor:\n\n1. Create a student account at ${window.location.origin}\n2. Enter the code ${school.join_code}\n3. Pick your class`
+
 /** Copies some text, or shows it when the browser won't. */
 export async function copyText(text: string, done: () => void) {
   try {
@@ -92,31 +81,6 @@ export async function copyText(text: string, done: () => void) {
   } catch {
     window.prompt('Copy this:', text)
   }
-}
-
-export type SchoolTab = 'Classes' | 'Teachers'
-
-/** The order a new school is set up in, and how far this one has got. */
-export function setupSteps({ grades, people, invites }: AdminSchool): { title: string; status: string; done: boolean; tab: SchoolTab }[] {
-  const classes = grades.flatMap((grade) => grade.classes)
-  const chosen = classes.filter((row) => row.teacher_id || row.invite_id).length
-  const others = people.length - 1
-  return [
-    { title: 'Add classes', status: classes.length ? `${countOf(classes.length, 'class', 'classes')} added` : 'Grade by grade', done: classes.length > 0, tab: 'Classes' },
-    {
-      title: 'Invite teachers',
-      status: [others && `${others} joined`, invites.length && `${invites.length} invited`].filter(Boolean).join(', ') || 'Each gets a link',
-      done: others + invites.length > 0,
-      tab: 'Teachers',
-    },
-    {
-      title: 'Assign teachers',
-      status: classes.length ? `${chosen} of ${countOf(classes.length, 'class', 'classes')}` : 'Class by class',
-      done: classes.length > 0 && chosen === classes.length,
-      tab: 'Classes',
-    },
-    { title: 'Share codes', status: 'For your students', done: classes.some((row) => row.students > 0), tab: 'Classes' },
-  ]
 }
 
 export const countOf = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
