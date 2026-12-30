@@ -12,17 +12,19 @@ import { Backdrop, StickyNote, type Note } from './MathDecor'
 
 interface DemoPageProps {
   title: string
+  /** The page opens at step 1, and only screen readers and search engines get the title */
+  titleHidden?: boolean
   /** Only for what the title and the steps don't say */
   intro?: string
   /** The sticky note on the right of the title, and one on the left where step 1 isn't close below it */
-  notes: [Note, Note?]
+  notes?: [Note, Note?]
   steps: DemoStep[]
   /** Anything that goes under the title */
   children?: React.ReactNode
 }
 
 /** The public pages for teachers, students and schools: a title, then steps with a demo each. */
-export default function DemoPage({ title, intro, notes, steps, children }: DemoPageProps) {
+export default function DemoPage({ title, titleHidden, intro, notes, steps, children }: DemoPageProps) {
   const { user, profile, loading } = useAuth()
   const router = useRouter()
   const [showScrollTop, setShowScrollTop] = useState(false)
@@ -62,28 +64,34 @@ export default function DemoPage({ title, intro, notes, steps, children }: DemoP
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-gray-50 to-slate-100 relative overflow-hidden">
       <Backdrop>
-        <div className="hidden xl:block">
-          <StickyNote note={notes[0]} className="absolute right-14 top-32 rotate-6" />
-          {notes[1] && <StickyNote note={notes[1]} className="absolute left-12 top-44 -rotate-6" />}
-        </div>
+        {notes && (
+          <div className="hidden xl:block">
+            <StickyNote note={notes[0]} className="absolute right-4 top-32 rotate-6 2xl:right-14" />
+            {notes[1] && <StickyNote note={notes[1]} className="absolute left-4 top-44 -rotate-6 2xl:left-12" />}
+          </div>
+        )}
       </Backdrop>
 
       <Navbar rightContent={<Auth />} />
 
       {/* Hero Section */}
-      <section className="relative pt-16 sm:pt-20 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto text-center relative z-10">
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-semibold text-[#1f1f1f] leading-tight tracking-tight">
-            {title}
-          </h1>
-          {intro && (
-            <p className="mt-6 text-xl sm:text-2xl text-slate-700 max-w-2xl mx-auto leading-relaxed">
-              {intro}
-            </p>
-          )}
-          {children}
-        </div>
-      </section>
+      {titleHidden ? (
+        <h1 className="sr-only">{title}</h1>
+      ) : (
+        <section className="relative pt-16 sm:pt-20 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-7xl mx-auto text-center relative z-10">
+            <h1 className="text-4xl sm:text-5xl md:text-6xl font-semibold text-[#1f1f1f] leading-tight tracking-tight">
+              {title}
+            </h1>
+            {intro && (
+              <p className="mt-6 text-xl sm:text-2xl text-slate-700 max-w-2xl mx-auto leading-relaxed">
+                {intro}
+              </p>
+            )}
+            {children}
+          </div>
+        </section>
+      )}
 
       <section className="relative pt-16 sm:pt-20 pb-24 sm:pb-32 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto relative z-10">
