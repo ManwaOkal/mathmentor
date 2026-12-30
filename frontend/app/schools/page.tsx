@@ -39,7 +39,6 @@ const STEPS: DemoStep[] = [
 export default function SchoolsPage() {
   return (
     <DemoPage
-      audience="Schools"
       title="Your whole school, in one place"
       intro="List your classes, bring in your teachers and choose who teaches what"
       notes={[

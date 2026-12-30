@@ -11,19 +11,18 @@ import DemoSteps, { type DemoStep } from './DemoSteps'
 import { Backdrop, StickyNote, type Note } from './MathDecor'
 
 interface DemoPageProps {
-  /** Who the page is for, such as "Teachers" */
-  audience: string
   title: string
-  intro: string
-  /** The sticky notes on the right and the left of the title */
-  notes: [Note, Note]
+  /** Only for what the title and the steps don't say */
+  intro?: string
+  /** The sticky note on the right of the title, and one on the left where step 1 isn't close below it */
+  notes: [Note, Note?]
   steps: DemoStep[]
-  /** Anything that goes under the introduction */
+  /** Anything that goes under the title */
   children?: React.ReactNode
 }
 
-/** The public pages for teachers, students and schools: an introduction, then steps with a demo each. */
-export default function DemoPage({ audience, title, intro, notes, steps, children }: DemoPageProps) {
+/** The public pages for teachers, students and schools: a title, then steps with a demo each. */
+export default function DemoPage({ title, intro, notes, steps, children }: DemoPageProps) {
   const { user, profile, loading } = useAuth()
   const router = useRouter()
   const [showScrollTop, setShowScrollTop] = useState(false)
@@ -65,27 +64,28 @@ export default function DemoPage({ audience, title, intro, notes, steps, childre
       <Backdrop>
         <div className="hidden xl:block">
           <StickyNote note={notes[0]} className="absolute right-14 top-32 rotate-6" />
-          <StickyNote note={notes[1]} className="absolute left-12 top-44 -rotate-6" />
+          {notes[1] && <StickyNote note={notes[1]} className="absolute left-12 top-44 -rotate-6" />}
         </div>
       </Backdrop>
 
       <Navbar rightContent={<Auth />} />
 
       {/* Hero Section */}
-      <section className="relative pt-16 sm:pt-20 pb-12 sm:pb-16 px-4 sm:px-6 lg:px-8">
+      <section className="relative pt-16 sm:pt-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto text-center relative z-10">
-          <div className="text-sm sm:text-base text-slate-700 mb-2 font-medium">For {audience}</div>
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-semibold text-[#1f1f1f] mb-6 leading-tight tracking-tight">
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-semibold text-[#1f1f1f] leading-tight tracking-tight">
             {title}
           </h1>
-          <p className="text-xl sm:text-2xl text-slate-700 max-w-2xl mx-auto leading-relaxed">
-            {intro}
-          </p>
+          {intro && (
+            <p className="mt-6 text-xl sm:text-2xl text-slate-700 max-w-2xl mx-auto leading-relaxed">
+              {intro}
+            </p>
+          )}
           {children}
         </div>
       </section>
 
-      <section className="relative py-24 sm:py-32 px-4 sm:px-6 lg:px-8">
+      <section className="relative pt-16 sm:pt-20 pb-24 sm:pb-32 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto relative z-10">
           <DemoSteps steps={steps} />
         </div>

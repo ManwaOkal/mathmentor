@@ -38,13 +38,8 @@ const STEPS: DemoStep[] = [
 export default function StudentsPage() {
   return (
     <DemoPage
-      audience="Students"
       title="Learn in just a few clicks"
-      intro="Simple, intuitive workflow for students"
-      notes={[
-        { paper: 'yellow', sketch: 'peak', formula: 'flat' },
-        { paper: 'blue', sketch: 'points', formula: 'limit' },
-      ]}
+      notes={[{ paper: 'blue', sketch: 'peak', formula: 'flat' }]}
       steps={STEPS}
     />
   )
