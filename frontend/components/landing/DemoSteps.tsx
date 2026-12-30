@@ -5,13 +5,14 @@ export interface DemoStep {
   title: string
   text: string
   demo: React.ReactNode
+  /** The sticky note behind the demo */
   note: Note
 }
 
 // Between one step and the next
 const BETWEEN: FormulaName[] = ['growth', 'product', 'log', 'speed', 'sine', 'power']
 
-/** The numbered steps on the pages for teachers and students, each with a demo to try beside it. */
+/** The steps on the pages for teachers, students and schools, each with a demo to try beside it. */
 export default function DemoSteps({ steps }: { steps: DemoStep[] }) {
   return (
     <div className="space-y-24 sm:space-y-32">
@@ -26,14 +27,16 @@ export default function DemoSteps({ steps }: { steps: DemoStep[] }) {
             }`}
           >
             <div className={flipped ? 'lg:order-2' : ''}>
-              <StickyNote note={note} label={`Step ${index + 1}`} className={`relative mb-7 transition-transform hover:rotate-0 ${flipped ? 'rotate-3' : '-rotate-3'}`} />
               <h3 className="mb-6 text-3xl font-semibold leading-tight text-[#1f1f1f] sm:text-4xl">{title}</h3>
               <p className="text-lg leading-relaxed text-slate-700">{text}</p>
             </div>
             <div className={`relative flex w-full items-center justify-center ${flipped ? 'lg:order-1' : ''}`}>
-              <DeviceFrame>{demo}</DeviceFrame>
+              <StickyNote note={note} className={`-right-2 -top-5 rotate-6 lg:-top-14 ${flipped ? 'lg:-right-10' : 'lg:-left-10 lg:right-auto lg:-rotate-6'}`} />
+              <div className="relative w-full">
+                <DeviceFrame>{demo}</DeviceFrame>
+              </div>
             </div>
-            {index < steps.length - 1 && <Faint formula={BETWEEN[index % BETWEEN.length]} className={`-bottom-24 ${flipped ? 'left-[52%] rotate-3' : 'left-[28%] -rotate-3'}`} />}
+            {index < steps.length - 1 && <Faint formula={BETWEEN[index % BETWEEN.length]} className={`-bottom-24 ${flipped ? 'left-[72%] rotate-3' : 'left-[14%] -rotate-3'}`} />}
           </div>
         )
       })}

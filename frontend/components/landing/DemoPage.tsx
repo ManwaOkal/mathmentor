@@ -12,11 +12,11 @@ import { Backdrop, StickyNote, type Note } from './MathDecor'
 
 interface DemoPageProps {
   title: string
-  /** The page opens at step 1, and only screen readers and search engines get the title */
+  /** The page opens at the first step, and only screen readers and search engines get the title */
   titleHidden?: boolean
   /** Only for what the title and the steps don't say */
   intro?: string
-  /** The sticky note on the right of the title, and one on the left where step 1 isn't close below it */
+  /** The sticky notes behind the title, on the right and on the left */
   notes?: [Note, Note?]
   steps: DemoStep[]
   /** Anything that goes under the title */
@@ -66,8 +66,8 @@ export default function DemoPage({ title, titleHidden, intro, notes, steps, chil
       <Backdrop>
         {notes && (
           <div className="hidden xl:block">
-            <StickyNote note={notes[0]} className="absolute right-4 top-32 rotate-6 2xl:right-14" />
-            {notes[1] && <StickyNote note={notes[1]} className="absolute left-4 top-44 -rotate-6 2xl:left-12" />}
+            <StickyNote note={notes[0]} className="right-4 top-32 rotate-6 2xl:right-14" />
+            {notes[1] && <StickyNote note={notes[1]} className="left-4 top-44 -rotate-6 2xl:left-12" />}
           </div>
         )}
       </Backdrop>

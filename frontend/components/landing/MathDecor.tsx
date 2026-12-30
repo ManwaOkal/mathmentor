@@ -126,18 +126,17 @@ export interface Note {
   formula: FormulaName
 }
 
-export function StickyNote({ note: { paper, sketch, formula }, label, className = '' }: { note: Note; label?: string; className?: string }) {
+export function StickyNote({ note: { paper, sketch, formula }, className = '' }: { note: Note; className?: string }) {
   return (
-    <div className={`h-36 w-36 ${className}`} style={{ filter: 'drop-shadow(0 10px 12px rgba(15,23,42,0.18)) drop-shadow(0 2px 3px rgba(15,23,42,0.12))' }}>
+    <div aria-hidden="true" className={`pointer-events-none absolute h-36 w-36 select-none opacity-60 ${className}`} style={{ filter: 'drop-shadow(0 10px 12px rgba(15,23,42,0.18)) drop-shadow(0 2px 3px rgba(15,23,42,0.12))' }}>
       <div className={`flex h-full w-full flex-col p-3 ${PAPER[paper]}`} style={{ clipPath: 'polygon(0 0, 100% 0, 100% 86%, 86% 100%, 0 100%)' }}>
-        {label && <span className="text-xs font-semibold text-slate-800">{label}</span>}
         <Sketch name={sketch} className="min-h-0 w-full flex-1 [&>*:not(:last-child)]:stroke-slate-600" />
-        <span aria-hidden="true" className="mt-1 flex h-9 items-center justify-center pr-1 text-[14px] text-slate-800">
+        <span className="mt-1 flex h-9 items-center justify-center pr-1 text-[14px] text-slate-800">
           <Maths>{FORMULAS[formula]}</Maths>
         </span>
       </div>
       {/* The corner that curls up */}
-      <span aria-hidden="true" className="absolute bottom-0 right-0 h-[14%] w-[14%] bg-slate-900/15" style={{ clipPath: 'polygon(0 0, 100% 0, 0 100%)' }} />
+      <span className="absolute bottom-0 right-0 h-[14%] w-[14%] bg-slate-900/15" style={{ clipPath: 'polygon(0 0, 100% 0, 0 100%)' }} />
     </div>
   )
 }
